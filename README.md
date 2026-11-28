@@ -6,7 +6,7 @@ installation instructions, and a manifest of exact versions and checksums.
 
 ## Install or update
 
-Close the target Minecraft instance, then paste the command for your platform.
+Close Minecraft and its launcher, then paste the command for your platform.
 The installer offers an existing compatible profile or a new profile and replaces
 older pack-managed mods while preserving unrelated mods, configs, and worlds.
 

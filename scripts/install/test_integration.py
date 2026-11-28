@@ -126,7 +126,8 @@ def check_platform(os_name, archive, asset_name, manifest, expected_hashes, mana
             root = temp / "minecraft"
             root.mkdir()
             loader_id = f"fabric-loader-{manifest['fabric_loader']}-{manifest['minecraft']}"
-            (root / profile_file).write_text(json.dumps({"profiles": {}, "settings": {}}), encoding="utf-8")
+            (root / profile_file).write_text(json.dumps({"profiles": {"unrelated-profile": {"name": "Unrelated Åäö", "lastVersionId": "1.0"}},
+                                                      "settings": {"unicode": "世界 Åäö"}}, ensure_ascii=False), encoding="utf-8")
             env_root = ("MC_PACK_MINECRAFT_ROOT", root)
         else:
             root = temp / "prism"
@@ -140,6 +141,8 @@ def check_platform(os_name, archive, asset_name, manifest, expected_hashes, mana
         if os_name == "nt":
             profiles = json.loads((launcher_root / profile_file).read_text(encoding="utf-8"))["profiles"]
             profile = next(profile for profile in profiles.values() if profile["name"] == "MC Technical Modpack")
+            assert profiles["unrelated-profile"]["name"] == "Unrelated Åäö", "unrelated profile text was corrupted"
+            assert json.loads((launcher_root / profile_file).read_text(encoding="utf-8"))["settings"]["unicode"] == "世界 Åäö"
             assert profile["lastVersionId"] == loader_id
             version_file = launcher_root / "versions" / loader_id / f"{loader_id}.json"
             loader_json = json.loads(version_file.read_text(encoding="utf-8"))
@@ -220,7 +223,8 @@ def check_store_registry(archive, asset_name, manifest, expected_hashes, managed
         root = temp / "minecraft"
         root.mkdir()
         profile_file = "launcher_profiles_microsoft_store.json"
-        (root / profile_file).write_text(json.dumps({"profiles": {}, "settings": {}}), encoding="utf-8")
+        (root / profile_file).write_text(json.dumps({"profiles": {"unrelated-profile": {"name": "Unrelated Åäö", "lastVersionId": "1.0"}},
+                                                      "settings": {"unicode": "世界 Åäö"}}, ensure_ascii=False), encoding="utf-8")
         pack_file = temp / asset_name
         pack_file.write_bytes(archive)
         sidecar = temp / (asset_name + ".sha512")
@@ -238,6 +242,8 @@ def check_store_registry(archive, asset_name, manifest, expected_hashes, managed
             run_installer(env, True)
             game_dir, _ = find_game_dir(temp, "nt", profile_file)
             profiles = json.loads((root / profile_file).read_text(encoding="utf-8"))["profiles"]
+            assert profiles["unrelated-profile"]["name"] == "Unrelated Åäö", "Store profile text was corrupted"
+            assert json.loads((root / profile_file).read_text(encoding="utf-8"))["settings"]["unicode"] == "世界 Åäö"
             profile = next(profile for profile in profiles.values() if profile["name"] == "MC Technical Modpack")
             assert profile["lastVersionId"] == f"fabric-loader-{manifest['fabric_loader']}-{manifest['minecraft']}"
             mods_dir = game_dir / "mods"
