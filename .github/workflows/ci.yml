@@ -37,11 +37,14 @@ jobs:
             python scripts/prepare_pack_tests.py --own-mod-id "${module//-/_}" --output ".cache/pack-test-mods/$module" "${provided[@]}"
             xvfb-run -a "mods/$module/gradlew" -p "mods/$module" runClientGameTest -PpackTestMods="$GITHUB_WORKSPACE/.cache/pack-test-mods/$module" --console=plain
           done
+      - name: Verify Mob Utils dedicated server startup and shutdown
+        run: python scripts/test_mob_server.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: client-mod-test-results
           path: |
+            mods/*/build/server-smoke.log
             mods/*/build/test-results/
             mods/*/build/run/clientGameTest/logs/
             mods/*/build/run/clientGameTest/screenshots/

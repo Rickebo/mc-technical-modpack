@@ -2,7 +2,7 @@ package dev.rickebo.mobutils;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -31,10 +31,10 @@ final class VillagerTrades {
         dispatcher.register(literal("mobutils")
                 .then(literal("trade")
                         .requires(CommandSourceStack::isPlayer)
-                        .then(argument("enchantment", StringArgumentType.word())
+                        .then(argument("enchantment", IdentifierArgument.id())
                                 .then(argument("level", IntegerArgumentType.integer(1, 255))
                                         .executes(context -> assign(context.getSource(),
-                                                StringArgumentType.getString(context, "enchantment"),
+                                                context.getArgument("enchantment", Identifier.class).toString(),
                                                 IntegerArgumentType.getInteger(context, "level")))))));
     }
 
@@ -96,7 +96,7 @@ final class VillagerTrades {
         }
         villager.setOffers(offers);
         villager.level().getChunkAt(villager.blockPosition()).markUnsaved();
-        refreshOpenTrade(player, villager, offers);
+        refreshOpenTrade(villager, offers);
         String result = changed ? action : "Already has";
         source.sendSuccess(() -> Component.literal(result + " villager trade: "
                 + enchantmentId + " " + level + " for " + emeraldCost + " emeralds."), false);
@@ -118,8 +118,9 @@ final class VillagerTrades {
         return replacement;
     }
 
-    private static void refreshOpenTrade(ServerPlayer player, Villager villager, MerchantOffers offers) {
-        if (villager.getTradingPlayer() != player || !(player.containerMenu instanceof MerchantMenu menu)) return;
+    private static void refreshOpenTrade(Villager villager, MerchantOffers offers) {
+        if (!(villager.getTradingPlayer() instanceof ServerPlayer player)
+                || !(player.containerMenu instanceof MerchantMenu menu)) return;
         menu.setOffers(offers);
         player.sendMerchantOffers(menu.containerId, offers, menu.getTraderXp(), menu.getTraderLevel(),
                 menu.showProgressBar(), menu.canRestock());

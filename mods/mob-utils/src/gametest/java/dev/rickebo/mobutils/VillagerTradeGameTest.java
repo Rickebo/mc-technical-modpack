@@ -50,7 +50,9 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                         .orElseThrow().value()
                         .create(player.level(), EntitySpawnReason.COMMAND);
                 if (villager == null) throw new AssertionError("Could not create test villager");
-                villager.setPos(player.getX(), player.getY(), player.getZ() + 3);
+                villager.setNoAi(true);
+                villager.setNoGravity(true);
+                villager.setPos(player.getX(), player.getY(), player.getZ() + 5);
 
                 Holder<Enchantment> featherFalling = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
                         .getOrThrow(Enchantments.FEATHER_FALLING);
@@ -75,7 +77,10 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
 
             context.runOnClient(mc -> {
                 var target = mc.level.getEntity(entityId.get());
-                mc.hitResult = new EntityHitResult(target);
+                mc.player.setPos(target.getX(), target.getY(), target.getZ() - 5);
+                mc.player.setYRot(0);
+                mc.player.setXRot(0);
+                mc.hitResult = null; // Selection must use the documented six-block ray, not vanilla reach.
                 if (MobUtilsClient.selectFromCrosshair() != 1) throw new AssertionError("Client could not select aimed villager");
             });
             connection.waitForServerboundPackets();
@@ -90,7 +95,7 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
             server.runOnServer(game -> {
                 var source = connection.getServerPlayer().createCommandSourceStack().withPermission(PermissionSet.NO_PERMISSIONS);
                 try {
-                    deniedResult.set(game.getCommands().getDispatcher().execute("mobutils trade feather_falling 4", source));
+                    deniedResult.set(game.getCommands().getDispatcher().execute("mobutils trade minecraft:feather_falling 4", source));
                 } catch (CommandSyntaxException e) {
                     throw new AssertionError("Trade command failed to parse", e);
                 }
@@ -103,7 +108,7 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
             server.runOnServer(game -> {
                 var source = connection.getServerPlayer().createCommandSourceStack().withPermission(PermissionSet.ALL_PERMISSIONS);
                 try {
-                    game.getCommands().getDispatcher().execute("mobutils trade feather_falling 4", source);
+                    game.getCommands().getDispatcher().execute("mobutils trade minecraft:feather_falling 4", source);
                 } catch (CommandSyntaxException e) {
                     throw new AssertionError("Trade command failed to parse", e);
                 }
@@ -128,7 +133,7 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                 previous.increaseUses();
                 var source = connection.getServerPlayer().createCommandSourceStack().withPermission(PermissionSet.ALL_PERMISSIONS);
                 try {
-                    game.getCommands().getDispatcher().execute("mobutils trade feather_falling 4", source);
+                    game.getCommands().getDispatcher().execute("mobutils trade minecraft:feather_falling 4", source);
                 } catch (CommandSyntaxException e) {
                     throw new AssertionError("Repeat trade command failed to parse", e);
                 }

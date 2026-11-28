@@ -10,7 +10,8 @@ Assigning a trade requires operator permission (Minecraft's gamemaster command p
 
 ## Commands
 
-Aim at a villager within six blocks and run:
+Use an adult villager that can already trade, such as a librarian with a lectern.
+Aim at it within six blocks and run:
 
 ```text
 /mobutils select
@@ -29,3 +30,16 @@ Use any registered enchantment ID and a level from 1 through that enchantment's 
 If the selected villager is already open in a trading screen, the updated offers are sent to that screen immediately.
 
 Mob Utils does not change a villager's profession, workstation, experience, or trade-lock state. Vanilla villager job-site and profession changes can still reroll the career offers of an untraded villager; lock the profession through normal gameplay if you need it to remain stable after assigning a trade.
+
+## Verification
+
+```sh
+./gradlew test build
+SDL_VIDEODRIVER=x11 xvfb-run -a ./gradlew runClientGameTest
+python ../../scripts/test_mob_server.py --module .
+```
+
+The client game test connects to a test server and checks selection, a personal
+outline, operator permission enforcement, Feather Falling IV stored book data,
+and preservation of other offers and restock state. The server smoke test runs
+a separate headless SERVER JVM and stops it after successful startup.
