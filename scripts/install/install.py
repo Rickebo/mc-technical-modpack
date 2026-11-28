@@ -14,6 +14,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import uuid
 import zipfile
 
@@ -27,7 +28,7 @@ ID_PATTERN = re.compile(r"^[a-z0-9_.-]+$")
 def request(url: str, limit: int) -> bytes:
     headers = {"User-Agent": REPO, "Accept": "application/vnd.github+json"}
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-    if token:
+    if token and urlsplit(url).hostname == "api.github.com":
         headers["Authorization"] = f"Bearer {token}"
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
         data = response.read(limit + 1)

@@ -10,7 +10,7 @@ $maxEntries = 10000
 function Get-BytesFromUrl([string] $Url, [string] $Destination, [long] $Limit) {
     $headers = @{ 'User-Agent' = $repo; 'Accept' = 'application/vnd.github+json' }
     $token = if ($env:GH_TOKEN) { $env:GH_TOKEN } else { $env:GITHUB_TOKEN }
-    if ($token) { $headers.Authorization = "Bearer $token" }
+    if ($token -and ([uri]$Url).Host -eq 'api.github.com') { $headers.Authorization = "Bearer $token" }
     Invoke-WebRequest -Uri $Url -OutFile $Destination -Headers $headers -UseBasicParsing
     if ((Get-Item -LiteralPath $Destination).Length -gt $Limit) { throw "Download exceeds the $Limit byte safety limit." }
 }
