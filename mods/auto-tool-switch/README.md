@@ -9,10 +9,20 @@ on a multiplayer server.
 ## Behavior
 
 Selects from the nine hotbar slots when an actual survival block-mining action
-starts. It preserves the manual starting item's Silk Touch/Fortune preference,
-including exact Fortune level when Fortune affects the drop, while optimizing
-completion ticks and then expected durability cost. Tool material and total
-enchantment levels are not ranking shortcuts.
+starts. The default **Dynamic** drop mode remembers your manually chosen Silk
+Touch/Fortune preference separately for pickaxes, shovels, axes, and hoes. A
+Fortune pick does not prevent switching to a plain shovel for gravel. Within the
+chosen drop behavior, selection minimizes completion ticks, then expected wear.
+Tool material and total enchantment levels are not ranking shortcuts.
+
+**General → Drop preference** also offers **Prefer Silk Touch** and **Prefer
+Fortune**. Fortune selects the highest safe available Fortune level when it
+changes drops. **Overrides** contains editable lists of exact block IDs for each
+preference. The Fortune list initially contains the 16 normal/deepslate overworld
+ore variants plus Nether gold and quartz ores (18 entries total); the Silk list
+starts empty. Block overrides take priority over the global mode; Silk wins if a
+block appears in both lists. If the requested drop behavior has no safe eligible
+hotbar choice, selection falls back to Dynamic.
 
 Empty slots and ordinary items are genuine candidates. When a tool provides no
 tick or drop benefit, prefer an available non-wearing option. An actual empty
@@ -21,10 +31,11 @@ Silk Touch and shears can substitute when the reviewed loot branch is identical.
 The anchored drop preference survives automatic changes to other tool types or
 an empty slot while holding attack.
 
-The original slot is restored on attack release, leaving block targeting, or
-before an entity attack if it is still valid and no
-manual selection occurred. Scrolling, number-key selection, pick-block, or an
-authoritative slot correction yields control for the rest of that attack hold.
+The latest manually chosen slot is restored on attack release, leaving block
+targeting, or before an entity attack if its item and enchantments remain valid. Scrolling, number-key selection, pick-block, or an
+authoritative slot correction wins for the current block and updates that tool
+type’s preference. Automatic switching resumes on the next block, even while
+attack remains held.
 Locked selected slots, active item use, screens, creative/adventure/spectator,
 air, and unbreakable blocks do not trigger switching. A valid ongoing break is
 not repeatedly reselected. Selected-slot updates are sent before mining starts;
@@ -35,8 +46,8 @@ the mod leaves vanilla mining progress and server permission checks intact.
 - Press **V+C** to open the native MaLiLib settings screen, including from the
   title screen. You can also choose **Auto Tool Switch** from MaLiLib's screen
   switcher in MiniHUD/Tweakeroo, or use `/autotool gui` while in a world.
-- **General** contains enable/disable, durability reserve, restoration, and
-  debug settings. **Hotbar** contains the nine slot locks. **Hotkeys** lets you
+- **General** contains enable/disable, drop preference, durability reserve, restoration, and
+  debug settings. **Overrides** edits the Fortune/Silk block lists. **Hotbar** contains the nine slot locks. **Hotkeys** lets you
   change the menu shortcut and assign toggle/slot-lock shortcuts.
 - Changes save automatically. Existing settings files are preserved; keybinds
   are stored alongside the existing options. Toggle hotkeys default to in-game

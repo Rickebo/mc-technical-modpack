@@ -48,6 +48,9 @@ public final class ToolGameTest implements FabricClientGameTest {
                 }
             });
 
+            verifyToolTypePreferences(context, server, connection);
+            verifyDropOverrides(context, server, connection);
+
             setup(context, server, connection, Blocks.DIRT.defaultBlockState(),
                     new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_AXE));
             assertChoice(context, 2, "ineffective tools must lose to an actual empty slot");
@@ -221,6 +224,131 @@ public final class ToolGameTest implements FabricClientGameTest {
                     ? "Pack selection and Tweakeroo compatibility checks passed; mining packets covered by standalone run."
                     : "Standalone selection, actual loot, manual control, and server mining packet checks passed.");
         }
+    }
+
+    private static void verifyDropOverrides(ClientGameTestContext context, TestServerContext server,
+                                             TestServerConnection connection) {
+        setup(context, server, connection, Blocks.DIAMOND_ORE.defaultBlockState(),
+                new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_PICKAXE));
+        server.runOnServer(s -> {
+            var p = connection.getServerPlayer();
+            var registry = s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            p.getInventory().getItem(0).enchant(registry.getOrThrow(Enchantments.FORTUNE), 3);
+            p.getInventory().getItem(1).enchant(registry.getOrThrow(Enchantments.SILK_TOUCH), 1);
+            connection.getServerLevel().setBlock(TARGET.above(), Blocks.STONE.defaultBlockState(), 3);
+            p.inventoryMenu.broadcastChanges();
+        });
+        connection.waitForClientboundPackets();
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var controller = AutoToolSwitch.INSTANCE;
+            var previous = controller.config;
+            controller.config = new ToolConfig();
+            var config = controller.config;
+            try {
+                controller.reset(false);
+                mc.player.getInventory().setSelectedSlot(1);
+                controller.prepare(mc.player, TARGET);
+                expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "default ore override must Fortune diamond ore");
+                controller.prepare(mc.player, TARGET.above());
+                expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "ore override must not replace remembered Silk on stone");
+                config.silkOverrides.add("minecraft:diamond_ore");
+                controller.reset(false);
+                mc.player.getInventory().setSelectedSlot(0);
+                controller.prepare(mc.player, TARGET);
+                expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "Silk exception must win over default Fortune ore entry");
+                config.silkOverrides.clear();
+                config.fortuneOverrides.clear();
+                config.dropPreference = DropPreference.SILK_TOUCH;
+                controller.reset(false);
+                controller.prepare(mc.player, TARGET.above());
+                expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "global Silk mode must prefer Silk");
+                config.dropPreference = DropPreference.FORTUNE;
+                controller.reset(false);
+                controller.prepare(mc.player, TARGET);
+                expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "global Fortune must prefer Fortune");
+                config.dropPreference = DropPreference.DYNAMIC;
+                controller.reset(false);
+                mc.player.getInventory().setSelectedSlot(1);
+                controller.prepare(mc.player, TARGET);
+                expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "Dynamic must preserve manual Silk without overrides");
+                config.fortuneOverrides.add("minecraft:diamond_ore");
+                config.lockedSlots.add(1);
+                controller.reset(false);
+                controller.prepare(mc.player, TARGET);
+                expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "unavailable Fortune must fall back to Dynamic");
+            } finally {
+                controller.reset(false);
+                controller.config = previous;
+            }
+        });
+    }
+
+    private static void verifyToolTypePreferences(ClientGameTestContext context, TestServerContext server,
+                                                   TestServerConnection connection) {
+        setup(context, server, connection, Blocks.STONE.defaultBlockState(),
+                new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_PICKAXE),
+                new ItemStack(Items.DIAMOND_SHOVEL), new ItemStack(Items.DIAMOND_SHOVEL));
+        server.runOnServer(s -> {
+            var p = connection.getServerPlayer();
+            var registry = s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            for (int i = 0; i < 4; i++) {
+                p.getInventory().getItem(i).enchant(registry.getOrThrow(Enchantments.EFFICIENCY), 5);
+                p.getInventory().getItem(i).enchant(registry.getOrThrow(Enchantments.UNBREAKING), 3);
+            }
+            p.getInventory().getItem(0).enchant(registry.getOrThrow(Enchantments.FORTUNE), 3);
+            p.getInventory().getItem(1).enchant(registry.getOrThrow(Enchantments.SILK_TOUCH), 1);
+            p.getInventory().getItem(3).enchant(registry.getOrThrow(Enchantments.SILK_TOUCH), 1);
+            var outside = new ItemStack(Items.NETHERITE_PICKAXE);
+            outside.enchant(registry.getOrThrow(Enchantments.EFFICIENCY), 5);
+            outside.enchant(registry.getOrThrow(Enchantments.SILK_TOUCH), 1);
+            p.getInventory().setItem(9, outside);
+            connection.getServerLevel().setBlock(TARGET.above(), Blocks.GRAVEL.defaultBlockState(), 3);
+            p.inventoryMenu.broadcastChanges();
+        });
+        connection.waitForClientboundPackets();
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var controller = AutoToolSwitch.INSTANCE;
+            controller.reset(false);
+            mc.player.getInventory().setSelectedSlot(0);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "equal-speed Silk must not override Fortune");
+            controller.prepare(mc.player, TARGET.above());
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 2, "gravel must use the shovel's own drop preference");
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "returning to stone must remember Fortune pick preference");
+
+            mc.player.getInventory().setSelectedSlot(1);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "manual Silk choice must win on the current block");
+            mc.player.getInventory().setSelectedSlot(0);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "manual Fortune choice must not switch back");
+            controller.prepare(mc.player, TARGET.above());
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 2, "manual choice must not disable later shovel switching");
+
+            mc.player.getInventory().setSelectedSlot(3);
+            controller.prepare(mc.player, TARGET.above());
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 3, "manual Silk shovel choice must win");
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "Silk shovel must not replace Fortune pick intent");
+            controller.prepare(mc.player, TARGET.above());
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 3, "shovels must remember their own Silk preference");
+
+            mc.player.getInventory().setSelectedSlot(2);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "plain shovel must not erase Fortune pick intent");
+            controller.prepare(mc.player, TARGET.above());
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 2, "plain shovel preference must replace prior Silk shovel preference");
+            if (!mc.player.getInventory().getItem(9).is(Items.NETHERITE_PICKAXE))
+                throw new AssertionError("main inventory tool was moved");
+            controller.reset(true);
+        });
+    }
+
+    private static void expectSlot(int actual, int expected, String message) {
+        if (actual != expected) throw new AssertionError(message + ": expected " + expected + " got " + actual);
     }
 
     private static void setup(ClientGameTestContext context, TestServerContext server,
