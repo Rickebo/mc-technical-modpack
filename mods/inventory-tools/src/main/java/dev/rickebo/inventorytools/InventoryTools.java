@@ -11,6 +11,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,6 +36,7 @@ public final class InventoryTools implements ClientModInitializer {
     private List<InventoryPlanner.Stack> observed;
     private long autoSortAt = -1;
     private long lastInteractionTick = -1000;
+    private final InventoryReservations reservations = new InventoryReservations();
 
     @Override public void onInitializeClient() {
         INSTANCE.config = InventoryConfig.load();
@@ -117,7 +121,8 @@ public final class InventoryTools implements ClientModInitializer {
         if (!(mc.gui.screen() instanceof ContainerScreen || mc.gui.screen() instanceof InventoryScreen)) return false;
         return tick - lastInteractionTick < config.debounceTicks || mc.mouseHandler.isLeftPressed()
                 || mc.mouseHandler.isRightPressed() || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
-                || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+                || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT)
+                || ReservationModifier.parse(config.reservationModifier).isPhysicallyDown();
     }
 
     public void resetAutoSortObservation() {
@@ -135,6 +140,7 @@ public final class InventoryTools implements ClientModInitializer {
             autoSortAt = -1;
             return;
         }
+        reservations.refreshContext(mc);
 
         if (job != null) {
             tickJob(mc);
@@ -208,10 +214,18 @@ public final class InventoryTools implements ClientModInitializer {
         List<InventoryPlanner.Stack> start = snapshot(menu, firstSlot, slotCount);
         InventoryPlanner.Plan plan;
         try {
-            plan = InventoryPlanner.create(start, firstSlot);
+            var planReservations = new java.util.HashMap<Integer, InventoryPlanner.Stack>();
+            if (!chest) reservations.plannerSnapshot(mc).forEach((inventorySlot, marker) ->
+                    planReservations.put(firstSlot + inventorySlot - InventoryPlanner.FIRST_SLOT, marker));
+            plan = InventoryPlanner.create(start, firstSlot,
+                    planReservations);
         } catch (RuntimeException e) {
-            LoggerFactory.getLogger("inventory-tools").error("Could not plan a safe inventory sort", e);
-            if (!automatic) tell("Sort could not be planned safely; your inventory was left unchanged.");
+            LoggerFactory.getLogger("inventory-tools").warn("Could not plan a safe inventory sort: {}", e.getMessage());
+            if (chest || !reservations.hasReservations(mc)) {
+                if (!automatic) tell("Sort could not be planned safely; your inventory was left unchanged.");
+            } else {
+                tell("Reserved-slot conflict; sort stopped and your items were left unchanged.");
+            }
             return;
         }
         if (plan.steps().isEmpty()) {
@@ -309,6 +323,79 @@ public final class InventoryTools implements ClientModInitializer {
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         DataComponentMap components = DataComponentMap.builder().addAll(stack.getComponents()).build();
         return new InventoryPlanner.Stack(stack.getItem(), components, id, stack.getCount(), stack.getMaxStackSize());
+    }
+
+    /** Intercepts the configured modifier + left click on a player main-storage slot. */
+    public boolean interceptReservationClick(AbstractContainerScreen<?> screen, MouseButtonEvent event) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT
+                || !ReservationModifier.parse(config.reservationModifier).isDown(event)) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return false;
+        var menu = screen.getMenu();
+        boolean playerInventoryScreen = screen instanceof InventoryScreen && menu == mc.player.inventoryMenu;
+        boolean chestScreen = screen instanceof ContainerScreen && menu instanceof ChestMenu;
+        if (!playerInventoryScreen && !chestScreen) return false;
+
+        int left = ((dev.rickebo.inventorytools.mixin.AbstractContainerScreenAccessor) screen).inventorytools$leftPos();
+        int top = ((dev.rickebo.inventorytools.mixin.AbstractContainerScreenAccessor) screen).inventorytools$topPos();
+        Slot clicked = null;
+        for (Slot slot : menu.slots) {
+            if (slot.container != mc.player.getInventory()) continue;
+            int inventorySlot = slot.getContainerSlot();
+            if (inventorySlot < InventoryPlanner.FIRST_SLOT || inventorySlot > InventoryPlanner.LAST_SLOT) continue;
+            int x = left + slot.x;
+            int y = top + slot.y;
+            if (event.x() >= x && event.x() < x + 16 && event.y() >= y && event.y() < y + 16) {
+                clicked = slot;
+                break;
+            }
+        }
+        if (clicked == null) return false;
+        onContainerInteraction();
+        if (job != null) job.cancelRequested = true;
+        if (job != null && job.ownsCursor) {
+            tell("Wait for the current sort click to finish before changing reservations.");
+            return true;
+        }
+        if (!mc.player.containerMenu.getCarried().isEmpty()) {
+            tell("Clear your cursor before changing a reserved slot.");
+            return true;
+        }
+        int slotIndex = clicked.getContainerSlot();
+        InventoryReservations.ToggleResult result = reservations.toggle(slotIndex, clicked.getItem(), mc);
+        switch (result) {
+            case ADDED -> tell("Reserved slot " + (slotIndex + 1) + " for " + clicked.getItem().getHoverName().getString() + ".");
+            case REMOVED -> tell("Unreserved slot " + (slotIndex + 1) + ".");
+            case EMPTY_SLOT -> tell("Place one item in this slot before reserving it.");
+            case NO_WORLD -> tell("Reservations are available after joining a world.");
+        }
+        observed = snapshot(mc.player.getInventory());
+        if (config.autoSort) autoSortAt = tick + config.debounceTicks;
+        return true;
+    }
+
+    /** Returns the remembered item for rendering a marker, or EMPTY for ordinary slots. */
+    public ItemStack reservationMarker(AbstractContainerScreen<?> screen, Slot slot) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!isPlayerStorageSlot(screen, slot, mc)) return ItemStack.EMPTY;
+        return reservations.get(slot.getContainerSlot(), mc);
+    }
+
+    public boolean reservationConflict(AbstractContainerScreen<?> screen, Slot slot) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!isPlayerStorageSlot(screen, slot, mc)) return false;
+        ItemStack remembered = reservations.get(slot.getContainerSlot(), mc);
+        ItemStack current = slot.getItem();
+        return !remembered.isEmpty() && !current.isEmpty() && !ItemStack.isSameItemSameComponents(remembered, current);
+    }
+
+    private boolean isPlayerStorageSlot(AbstractContainerScreen<?> screen, Slot slot, Minecraft mc) {
+        if (mc.player == null || mc.level == null || slot.container != mc.player.getInventory()) return false;
+        boolean playerInventoryScreen = screen instanceof InventoryScreen && screen.getMenu() == mc.player.inventoryMenu;
+        boolean chestScreen = screen instanceof ContainerScreen && screen.getMenu() instanceof ChestMenu;
+        int slotIndex = slot.getContainerSlot();
+        return (playerInventoryScreen || chestScreen) && slotIndex >= InventoryPlanner.FIRST_SLOT
+                && slotIndex <= InventoryPlanner.LAST_SLOT && reservations.isReserved(slotIndex, mc);
     }
 
     private static void tell(String message) {

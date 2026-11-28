@@ -8,6 +8,7 @@ import fi.dy.masa.malilib.config.options.BooleanHotkeyGuiWrapper;
 import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
 import fi.dy.masa.malilib.config.options.ConfigHotkey;
 import fi.dy.masa.malilib.config.options.ConfigInteger;
+import fi.dy.masa.malilib.config.options.ConfigOptionList;
 import fi.dy.masa.malilib.event.InputEventHandler;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.hotkeys.IHotkey;
@@ -24,6 +25,8 @@ public final class GuiSettings {
     public static final ConfigBooleanHotkeyed AUTO_SORT =
             new ConfigBooleanHotkeyed("autoSort", false, "R").apply(PREFIX);
     public static final ConfigInteger DEBOUNCE = new ConfigInteger("debounceTicks", 12, 2, 100).apply(PREFIX);
+    public static final ConfigOptionList RESERVATION_MODIFIER = new ConfigOptionList(
+            "reservationModifier", ReservationModifier.ALT).apply(PREFIX);
     public static final ConfigHotkey SORT = new ConfigHotkey("sortNow", "Y", KeybindSettings.DEFAULT).apply(PREFIX);
     public static final ConfigHotkey OPEN = new ConfigHotkey("openConfigGui", "J,C",
             KeybindSettings.create(KeybindSettings.Context.ANY, KeyAction.PRESS, false, true, false, true)).apply(PREFIX);
@@ -44,6 +47,12 @@ public final class GuiSettings {
         DEBOUNCE.setValueChangeCallback(changed -> {
             if (!refreshing) {
                 config().debounceTicks = Math.clamp(changed.getIntegerValue(), 2, 100);
+                config().save();
+            }
+        });
+        RESERVATION_MODIFIER.setValueChangeCallback(changed -> {
+            if (!refreshing) {
+                config().reservationModifier = changed.getOptionListValue().getStringValue();
                 config().save();
             }
         });
@@ -88,7 +97,7 @@ public final class GuiSettings {
         refresh();
     }
 
-    public static List<IConfigBase> general() { return List.of(AUTO_SORT, DEBOUNCE, SORT); }
+    public static List<IConfigBase> general() { return List.of(AUTO_SORT, DEBOUNCE, RESERVATION_MODIFIER, SORT); }
     public static List<IHotkey> hotkeys() { return List.of(OPEN, AUTO_SORT, SORT); }
     public static List<IConfigBase> hotkeyRows() {
         return List.of(OPEN, new BooleanHotkeyGuiWrapper(AUTO_SORT.getName(), AUTO_SORT, AUTO_SORT.getKeybind()).apply(PREFIX), SORT);
@@ -99,6 +108,7 @@ public final class GuiSettings {
         try {
             AUTO_SORT.setBooleanValue(config().autoSort);
             DEBOUNCE.setIntegerValue(config().debounceTicks);
+            RESERVATION_MODIFIER.setOptionListValue(ReservationModifier.parse(config().reservationModifier));
         } finally { refreshing = false; }
     }
 
