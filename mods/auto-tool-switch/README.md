@@ -1,7 +1,8 @@
 # Auto Tool Switch
 
 Client-only Fabric mod for **Minecraft 26.3**, **Fabric Loader 0.20.1+**, and
-**Java 25+**. Requires Fabric API. Install the standalone release jar in your
+**Java 25+**. Requires Fabric API and **MaLiLib 0.30.2+** (already in this pack).
+Install the standalone release jar in your
 client's `mods/` directory, or use this repository's pack. Nothing is installed
 on a multiplayer server.
 
@@ -31,6 +32,15 @@ the mod leaves vanilla mining progress and server permission checks intact.
 
 ## Controls
 
+- Press **V+C** to open the native MaLiLib settings screen, including from the
+  title screen. You can also choose **Auto Tool Switch** from MaLiLib's screen
+  switcher in MiniHUD/Tweakeroo, or use `/autotool gui` while in a world.
+- **General** contains enable/disable, durability reserve, restoration, and
+  debug settings. **Hotbar** contains the nine slot locks. **Hotkeys** lets you
+  change the menu shortcut and assign toggle/slot-lock shortcuts.
+- Changes save automatically. Existing settings files are preserved; keybinds
+  are stored alongside the existing options. Toggle hotkeys default to in-game
+  use; the menu shortcut works in menus too. All toggle bindings start unbound.
 - `/autotool` reports enabled state, durability reserve, and locked slots.
 - `/autotool toggle` enables/disables selection and saves the setting.
 - `/autotool reserve 2` reserves at least two durability after a worst-case hit.
@@ -38,8 +48,8 @@ the mod leaves vanilla mining progress and server permission checks intact.
 - `/autotool lock 1` toggles protection of hotbar slot 1; numbers are **1–9**.
 
 Configuration: `config/auto-tool-switch.json`. `restoreOnRelease` defaults to
-true; `debug` enables selection reasons in the log. No keybind is claimed by
-default. When Tweakeroo tool/weapon switching, repair mode, or almost-broken
+true; `debug` enables selection reasons in the log. When Tweakeroo tool/weapon
+switching, repair mode, or almost-broken
 swapping is enabled, this mod pauses and shows an actionbar notice. Other mods'
 settings are never rewritten.
 
@@ -73,9 +83,17 @@ broken manually. Mending is not treated as guaranteed repair.
 xvfb-run -a ./gradlew runClientGameTest
 ```
 
+The GUI test exercises actual MaLiLib widgets, numeric edits across tab changes,
+hotkey capture/rebinding, file reloads, and legacy settings. The input adapter
+supplies MaLiLib's SDL pressed-state prelude because Fabric's test input enters
+later at `KeyboardHandler`. CI retains screenshots alongside the test logs.
+
 The test client connects to a dedicated test server and checks real game
 components, speed/tier selection, Silk/Fortune preservation, wear, near-break
 protection, manual overrides, restoration, and instant-break packet ordering.
+The full-hotbar regression verifies that a stack of ordinary non-durable blocks
+is selected as the hand substitute when no empty slot exists and the tools have
+no speed or drop advantage.
 CI also loads the pack's pinned third-party jars and checks selection and the
 Tweakeroo conflict guard. That second run skips the server mining packet action:
 Distant Horizons 3.3.4 has a client callback that casts a server world to

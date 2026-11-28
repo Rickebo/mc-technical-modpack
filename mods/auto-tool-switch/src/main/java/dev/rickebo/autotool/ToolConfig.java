@@ -1,6 +1,7 @@
 package dev.rickebo.autotool;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,6 +16,8 @@ public final class ToolConfig {
     public boolean debug = false;
     /** User-facing hotbar numbers, 1 through 9. */
     public List<Integer> lockedSlots = new ArrayList<>();
+    /** MaLiLib key combinations/settings; legacy flat settings remain compatible. */
+    public JsonObject hotkeys = new JsonObject();
     private static Path path() { return FabricLoader.getInstance().getConfigDir().resolve("auto-tool-switch.json"); }
 
     public static ToolConfig load() {
@@ -24,6 +27,7 @@ public final class ToolConfig {
                 if (config == null) throw new IllegalArgumentException("Empty configuration");
                 config.durabilityReserve = Math.clamp(config.durabilityReserve, 0, 10000);
                 if (config.lockedSlots == null) config.lockedSlots = new ArrayList<>();
+                if (config.hotkeys == null) config.hotkeys = new JsonObject();
                 config.lockedSlots.removeIf(slot -> slot == null || slot < 1 || slot > 9);
                 return config;
             }
@@ -35,6 +39,7 @@ public final class ToolConfig {
 
     public void save() {
         try {
+            GuiSettings.storeHotkeys(this);
             Files.createDirectories(path().getParent());
             Files.writeString(path(), new GsonBuilder().setPrettyPrinting().create().toJson(this) + "\n");
         } catch (java.io.IOException e) {
