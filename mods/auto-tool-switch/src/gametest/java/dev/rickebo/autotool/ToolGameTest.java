@@ -219,11 +219,73 @@ public final class ToolGameTest implements FabricClientGameTest {
                     }
                 }
             });
+            verifyHeldMiningSelection(context, server, connection);
             org.slf4j.LoggerFactory.getLogger("auto-tool-switch-test").info(
                     FabricLoader.getInstance().isModLoaded("distanthorizons")
                     ? "Pack selection and Tweakeroo compatibility checks passed; mining packets covered by standalone run."
                     : "Standalone selection, actual loot, manual control, and server mining packet checks passed.");
         }
+    }
+
+    private static void verifyHeldMiningSelection(ClientGameTestContext context,
+                                                   TestServerContext server,
+                                                   TestServerConnection connection) {
+        server.runOnServer(s -> {
+            var player = connection.getServerPlayer();
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, new ItemStack(Items.APPLE));
+            player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_PICKAXE));
+            player.getInventory().setItem(2, new ItemStack(Items.DIAMOND_SHOVEL));
+            player.getInventory().setItem(3, new ItemStack(Items.TORCH));
+            player.getInventory().setSelectedSlot(0);
+            connection.getServerLevel().setBlock(TARGET, Blocks.STONE.defaultBlockState(), 3);
+            connection.getServerLevel().setBlock(TARGET.above(), Blocks.GRAVEL.defaultBlockState(), 3);
+            player.inventoryMenu.broadcastChanges();
+        });
+        connection.waitForClientboundPackets();
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            var controller = AutoToolSwitch.INSTANCE;
+            controller.reset(false);
+            controller.config = new ToolConfig();
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.options.keyAttack.setDown(true);
+            mc.hitResult = null;
+
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "mining should select the pick");
+
+            // Vanilla can report a miss for a frame after one block breaks and before the next is hit.
+            controller.tick(mc);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 1,
+                    "a held mining button and temporary miss must keep the current tool selected");
+
+            controller.prepare(mc.player, TARGET.above());
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 2,
+                    "held mining should choose a shovel for the next gravel block");
+
+            mc.hitResult = null;
+            controller.tick(mc);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 2,
+                    "the shovel must remain selected through the next temporary miss");
+            mc.options.keyAttack.setDown(false);
+            controller.tick(mc);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0,
+                    "releasing left click should restore the original selection");
+
+            // A deliberate user selection becomes the new restoration anchor during the hold.
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "a new held session should select the pick");
+            mc.player.getInventory().setSelectedSlot(3);
+            mc.options.keyAttack.setDown(true);
+            controller.tick(mc);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 3,
+                    "manual hotbar selection during mining must be preserved");
+            mc.options.keyAttack.setDown(false);
+            controller.tick(mc);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 3,
+                    "release must not undo a deliberate hotbar change");
+        });
     }
 
     private static void verifyDropOverrides(ClientGameTestContext context, TestServerContext server,

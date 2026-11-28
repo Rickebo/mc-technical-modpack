@@ -120,13 +120,12 @@ public final class AutoToolSwitch implements ClientModInitializer {
         if (kind != ToolKind.OTHER) toolPreferences.put(kind, preference);
     }
 
-    private void tick(Minecraft mc) {
+    void tick(Minecraft mc) {
         ensureContext(mc);
         if (mc.player == null) return;
         if (mc.gui.screen() != null || mc.player.isUsingItem()) {
             reset(false);
-        } else if (!mc.options.keyAttack.isDown() || mc.hitResult == null ||
-                mc.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+        } else if (!mc.options.keyAttack.isDown()) {
             reset(true);
         }
     }
