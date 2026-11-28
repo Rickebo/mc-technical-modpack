@@ -38,6 +38,7 @@ jobs:
           path: |
             mods/auto-tool-switch/build/test-results/
             mods/auto-tool-switch/build/run/clientGameTest/logs/
+            mods/auto-tool-switch/build/run/clientGameTest/screenshots/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: modpack-preview

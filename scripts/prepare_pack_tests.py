@@ -22,7 +22,7 @@ def prepare(pack, output):
             with zipfile.ZipFile(io.BytesIO(data)) as jar:
                 mod_id = json.loads(jar.read("fabric.mod.json"))["id"]
             # These are already present in the test development classpath.
-            if mod_id in ("fabric-api", "auto_tool_switch"):
+            if mod_id in ("fabric-api", "auto_tool_switch", "malilib"):
                 continue
             (output / filename).write_bytes(data)
             count += 1

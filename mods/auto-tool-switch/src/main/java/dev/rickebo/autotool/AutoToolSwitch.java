@@ -34,6 +34,7 @@ public final class AutoToolSwitch implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         INSTANCE.config = ToolConfig.load();
+        GuiSettings.initialize();
         AttackBlockCallback.EVENT.register((player, level, hand, pos, face) -> {
             if (level.isClientSide()) INSTANCE.prepare(player, pos);
             return InteractionResult.PASS;
@@ -49,6 +50,11 @@ public final class AutoToolSwitch implements ClientModInitializer {
                     ctx.getSource().sendFeedback(Component.literal(INSTANCE.status()));
                     return 1;
                 })
+                .then(literal("gui").executes(ctx -> {
+                    // Open after the chat screen finishes closing.
+                    Minecraft.getInstance().schedule(() -> GuiSettings.open());
+                    return 1;
+                }))
                 .then(literal("toggle").executes(ctx -> {
                     INSTANCE.reset(true);
                     INSTANCE.config.enabled = !INSTANCE.config.enabled;

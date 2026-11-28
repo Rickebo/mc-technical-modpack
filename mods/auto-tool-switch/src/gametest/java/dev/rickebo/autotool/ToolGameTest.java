@@ -125,6 +125,11 @@ public final class ToolGameTest implements FabricClientGameTest {
             connection.waitForClientboundPackets();
             assertChoice(context, 0, "no virtual empty slot or main-inventory tool");
 
+            // A full hotbar can still contain a non-wearing hand-equivalent item.
+            full[8] = new ItemStack(Items.COBBLESTONE, 64);
+            setup(context, server, connection, Blocks.DIRT.defaultBlockState(), full);
+            assertChoice(context, 8, "full hotbar should use a non-durable stack as the hand");
+
             // Latch Silk intent even while temporarily selecting an empty slot for dirt.
             setup(context, server, connection, Blocks.DIRT.defaultBlockState(), new ItemStack(Items.DIAMOND_PICKAXE));
             server.runOnServer(s -> {
