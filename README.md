@@ -4,6 +4,27 @@ A client pack for **Minecraft 26.3**, **Fabric Loader 0.20.1**, and **Java 25+**
 Releases contain a plain zip with actual jars in `mods/`, optional overrides,
 installation instructions, and a manifest of exact versions and checksums.
 
+## Install or update
+
+Close the target Minecraft instance, then paste the command for your platform.
+The installer offers an existing compatible profile or a new profile and replaces
+older pack-managed mods while preserving unrelated mods, configs, and worlds.
+
+**Linux — Prism Launcher**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/scripts/install/install.sh | bash
+```
+
+**Windows — vanilla Minecraft Launcher (PowerShell)**
+
+```powershell
+& { Invoke-RestMethod https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/scripts/install/install.ps1 | Invoke-Expression }
+```
+
+See [installer options and behavior](docs/install.md) for custom launcher paths,
+backups, and troubleshooting.
+
 Download the latest **Modpack** release from [Releases](https://github.com/Rickebo/mc-technical-modpack/releases).
 Create a matching Fabric instance and extract the zip into its Minecraft directory.
 Use a fresh `mods/` directory when upgrading. Minecraft and Fabric Loader are installed separately.
