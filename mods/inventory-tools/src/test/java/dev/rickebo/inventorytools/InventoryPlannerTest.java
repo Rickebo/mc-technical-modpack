@@ -56,6 +56,58 @@ class InventoryPlannerTest {
         assertTrue(InventoryPlanner.create(input).steps().isEmpty());
     }
 
+    @Test void reservedSlotsArePinnedAndMatchingStacksFillReservedSlotsFirst() {
+        var input = emptySlots();
+        input.set(3, stack("apple", "plain", 62, 64));
+        input.set(8, stack("apple", "plain", 8, 64));
+        input.set(14, stack("apple", "named", 5, 64));
+        var reservations = Map.of(9, stack("apple", "plain", 1, 64),
+                10, stack("apple", "plain", 1, 64));
+
+        var plan = InventoryPlanner.create(input, 9, reservations);
+
+        assertEquals(stack("apple", "plain", 64, 64), plan.result().get(0));
+        assertEquals(stack("apple", "plain", 6, 64), plan.result().get(1));
+        assertEquals(stack("apple", "named", 5, 64), plan.result().get(2));
+        assertConserved(input, plan);
+        assertTrue(InventoryPlanner.create(plan.result(), 9, reservations).steps().isEmpty());
+    }
+
+    @Test void emptyRememberedReservationsStayEmptyAndFillWhenMatchingItemsArrive() {
+        var reservations = Map.of(9, stack("apple", "plain", 1, 64),
+                10, stack("apple", "plain", 1, 64));
+        var oneApple = emptySlots();
+        oneApple.set(19, stack("apple", "plain", 1, 64));
+        var first = InventoryPlanner.create(oneApple, 9, reservations);
+        assertEquals(stack("apple", "plain", 1, 64), first.result().get(0));
+        assertNull(first.result().get(1));
+        assertConserved(oneApple, first);
+
+        var fourApples = new ArrayList<>(first.result());
+        fourApples.set(0, stack("apple", "plain", 4, 64));
+        var second = InventoryPlanner.create(fourApples, 9, reservations);
+        assertEquals(stack("apple", "plain", 3, 64), second.result().get(0));
+        assertEquals(stack("apple", "plain", 1, 64), second.result().get(1));
+        assertConserved(fourApples, second);
+    }
+
+    @Test void reservationRequiresExactComponentsAndDoesNotConflateEqualItemIds() {
+        var input = emptySlots();
+        input.set(0, stack("stone", "silk", 1, 64));
+        input.set(4, stack("stone", "fortune", 1, 64));
+        var plan = InventoryPlanner.create(input, 9, Map.of(9, stack("stone", "fortune", 1, 64)));
+        assertEquals(stack("stone", "fortune", 1, 64), plan.result().get(0));
+        assertEquals(stack("stone", "silk", 1, 64), plan.result().get(1));
+        assertConserved(input, plan);
+    }
+
+    @Test void infeasibleEmptyReservationFailsBeforeProducingAnyClicks() {
+        var input = emptySlots();
+        for (int i = 0; i < input.size(); i++) input.set(i, stack("item:" + i, "", 64, 64));
+        assertThrows(IllegalStateException.class, () -> InventoryPlanner.create(input, 9,
+                Map.of(9, stack("remembered:item", "", 1, 64))));
+    }
+
     @Test void chestPlansConserveStacksAndStayInsideSingleOrDoubleChest() {
         for (int size : new int[]{27, 54}) {
             var input = new ArrayList<InventoryPlanner.Stack>(java.util.Collections.nCopies(size, null));
@@ -108,13 +160,17 @@ class InventoryPlannerTest {
         assertEquals(totals(before), totals(plan.result()));
         List<InventoryPlanner.Stack> state = new ArrayList<>(before);
         InventoryPlanner.Stack carried = null;
+        int groupSize = 0;
         for (var step : plan.steps()) {
+            assertTrue(++groupSize <= 3, "Each click group must reach an empty cursor within three clicks");
             assertEquals(state, step.before());
             assertEquals(carried, step.carriedBefore());
             state = new ArrayList<>(step.after());
             carried = step.carriedAfter();
             assertEquals(totals(before), totalsWithCursor(state, carried));
+            if (carried == null) groupSize = 0;
         }
+        assertEquals(0, groupSize);
         assertNull(carried);
         assertEquals(plan.result(), state);
     }

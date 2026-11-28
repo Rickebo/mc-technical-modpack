@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 public final class InventoryConfig {
     public boolean autoSort;
     public int debounceTicks = 12;
+    public String reservationModifier = "ALT";
     public JsonObject hotkeys = new JsonObject();
 
     private static Path path() {
@@ -22,6 +23,8 @@ public final class InventoryConfig {
                 InventoryConfig config = new GsonBuilder().create().fromJson(Files.readString(path()), InventoryConfig.class);
                 if (config == null) throw new IllegalArgumentException("Empty configuration");
                 config.debounceTicks = Math.clamp(config.debounceTicks, 2, 100);
+                if (config.reservationModifier == null) config.reservationModifier = "ALT";
+                config.reservationModifier = ReservationModifier.parse(config.reservationModifier).getStringValue();
                 if (config.hotkeys == null) config.hotkeys = new JsonObject();
                 return config;
             }

@@ -11,6 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -34,7 +36,24 @@ public abstract class AbstractContainerScreenMixin {
     private void inventorytools$protectCursor(MouseButtonEvent event, boolean doubleClick,
                                                CallbackInfoReturnable<Boolean> cir) {
         if (InventoryTools.INSTANCE.shouldBlockContainerInput()) cir.setReturnValue(true);
+        else if (InventoryTools.INSTANCE.interceptReservationClick((AbstractContainerScreen<?>) (Object) this, event))
+            cir.setReturnValue(true);
         else InventoryTools.INSTANCE.onContainerInteraction();
+    }
+
+    @Inject(method = "extractSlot", at = @At("TAIL"))
+    private void inventorytools$reservationMarker(GuiGraphicsExtractor graphics, Slot slot,
+                                                  int mouseX, int mouseY, CallbackInfo ci) {
+        var screen = (AbstractContainerScreen<?>) (Object) this;
+        var remembered = InventoryTools.INSTANCE.reservationMarker(screen, slot);
+        if (remembered.isEmpty()) return;
+        var accessor = (AbstractContainerScreenAccessor) this;
+        int x = accessor.inventorytools$leftPos() + slot.x;
+        int y = accessor.inventorytools$topPos() + slot.y;
+        if (slot.getItem().isEmpty()) graphics.fakeItem(remembered, x, y);
+        int color = InventoryTools.INSTANCE.reservationConflict(screen, slot) ? 0xFFD63F3F : 0xFF397750;
+        graphics.fill(x + 9, y, x + 16, y + 8, color);
+        graphics.text(net.minecraft.client.Minecraft.getInstance().font, "R", x + 10, y, 0xFFFFFFFF);
     }
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
