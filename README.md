@@ -60,8 +60,11 @@ worlds, accounts, server lists, or machine-specific launcher configuration.
 
 ## Add a custom mod
 
-`mods/auto-tool-switch/` reserves space for the planned mod. Add a self-contained
-Gradle project there (including an executable wrapper) and a `mod.json`:
+`mods/auto-tool-switch/` reserves space for the planned mod.
+The [initial tool-switch review](docs/auto-tool-switch/initial-review.md) records
+the selection policy, source findings, edge cases, and implementation test plan.
+
+Add a self-contained Gradle project there (including an executable wrapper) and a `mod.json`:
 
 ```json
 {
