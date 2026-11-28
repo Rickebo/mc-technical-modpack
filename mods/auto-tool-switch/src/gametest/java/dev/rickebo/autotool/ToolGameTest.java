@@ -181,6 +181,10 @@ public final class ToolGameTest implements FabricClientGameTest {
                 if (mc.player.getInventory().getSelectedSlot() != 2) throw new AssertionError("manual selection was overridden");
                 mc.player.getInventory().setSelectedSlot(0);
                 AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.invoker().interact(
+                        mc.player, mc.level, net.minecraft.world.InteractionHand.MAIN_HAND, mc.player, null);
+                if (mc.player.getInventory().getSelectedSlot() != 0) throw new AssertionError("combat did not restore manual selection");
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
                 AutoToolSwitch.INSTANCE.reset(true);
                 if (mc.player.getInventory().getSelectedSlot() != 0) throw new AssertionError("original slot was not restored");
 

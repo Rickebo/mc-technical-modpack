@@ -6,6 +6,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -35,6 +36,10 @@ public final class AutoToolSwitch implements ClientModInitializer {
         INSTANCE.config = ToolConfig.load();
         AttackBlockCallback.EVENT.register((player, level, hand, pos, face) -> {
             if (level.isClientSide()) INSTANCE.prepare(player, pos);
+            return InteractionResult.PASS;
+        });
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (level.isClientSide() && player == Minecraft.getInstance().player) INSTANCE.reset(true);
             return InteractionResult.PASS;
         });
         ClientTickEvents.END_CLIENT_TICK.register(INSTANCE::tick);
@@ -84,7 +89,8 @@ public final class AutoToolSwitch implements ClientModInitializer {
         if (mc.player == null) return;
         if (mc.gui.screen() != null || mc.player.isUsingItem()) {
             reset(false);
-        } else if (!mc.options.keyAttack.isDown()) {
+        } else if (!mc.options.keyAttack.isDown() || mc.hitResult == null ||
+                mc.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
             reset(true);
         }
     }

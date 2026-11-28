@@ -20,7 +20,8 @@ Silk Touch and shears can substitute when the reviewed loot branch is identical.
 The anchored drop preference survives automatic changes to other tool types or
 an empty slot while holding attack.
 
-The original slot is restored on attack release if it is still valid and no
+The original slot is restored on attack release, leaving block targeting, or
+before an entity attack if it is still valid and no
 manual selection occurred. Scrolling, number-key selection, pick-block, or an
 authoritative slot correction yields control for the rest of that attack hold.
 Locked selected slots, active item use, screens, creative/adventure/spectator,
