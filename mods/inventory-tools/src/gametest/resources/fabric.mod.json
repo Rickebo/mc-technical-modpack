@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "inventory-tools-test",
+  "version": "1.0.0",
+  "environment": "client",
+  "entrypoints": {"fabric-client-gametest": ["dev.rickebo.inventorytools.InventoryGameTest"]}
+}
