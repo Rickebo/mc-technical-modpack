@@ -12,8 +12,10 @@ Use a fresh `mods/` directory when upgrading. Minecraft and Fabric Loader are in
 
 Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling,
 Tweakeroo, Carpet, MiniHUD, MaLiLib, Xaero's Minimap, Xaero's World Map,
-Distant Horizons, Litematica, and the client-side Auto Tool Switch built in this
-repository. See [Auto Tool Switch](mods/auto-tool-switch/README.md) for controls.
+Distant Horizons, Litematica, and two client-side mods built in this repository:
+[Auto Tool Switch](mods/auto-tool-switch/README.md) and
+[Inventory Tools](mods/inventory-tools/README.md). Their module READMEs describe
+the GUI controls, hotkeys, and behavior.
 
 `versions.json` pins the initial installed versions to exact Modrinth version IDs,
 CDN URLs, filenames, and SHA-512 hashes. Jars are downloaded and verified during
@@ -61,11 +63,12 @@ worlds, accounts, server lists, or machine-specific launcher configuration.
 
 ## Add a custom mod
 
-`mods/auto-tool-switch/` contains the first custom client mod.
+`mods/auto-tool-switch/` and `mods/inventory-tools/` are independent custom client mods.
 The [initial tool-switch review](docs/auto-tool-switch/initial-review.md) records
 the selection policy, source findings, edge cases, and implementation test plan.
 
-Add a self-contained Gradle project there (including an executable wrapper) and a `mod.json`:
+Add a self-contained Gradle project under `mods/<module>/` (including an executable
+wrapper) and a `mod.json`:
 
 ```json
 {

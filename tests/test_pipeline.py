@@ -15,6 +15,7 @@ import build_pack
 from build_mod import build_module
 from jars import safe_filename, verify
 from release_mods import pack_changed
+from prepare_pack_tests import prepare
 
 
 def jar_bytes(version="0.1.0-abc"):
@@ -25,6 +26,22 @@ def jar_bytes(version="0.1.0-abc"):
 
 
 class PipelineTests(unittest.TestCase):
+    def test_pack_runtime_excludes_only_development_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pack = root / "pack.zip"
+            ids = ("fabric-api", "malilib", "auto_tool_switch", "inventory_tools", "fixture")
+            with zipfile.ZipFile(pack, "w") as archive:
+                for mod_id in ids:
+                    jar = io.BytesIO()
+                    with zipfile.ZipFile(jar, "w") as contents:
+                        contents.writestr("fabric.mod.json", json.dumps({"id": mod_id}))
+                    archive.writestr(f"mods/{mod_id}.jar", jar.getvalue())
+            for own, other in (("auto_tool_switch", "inventory_tools"), ("inventory_tools", "auto_tool_switch")):
+                output = root / "runtime"
+                prepare(pack, output, own)
+                self.assertEqual({p.name for p in output.glob("*.jar")}, {f"{other}.jar", "fixture.jar"})
+
     def test_rejects_tampered_or_invalid_jars(self):
         data = jar_bytes()
         self.assertEqual(verify(data, hashlib.sha512(data).hexdigest()), data)
