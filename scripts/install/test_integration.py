@@ -101,7 +101,7 @@ def run_installer(environment, expected_success):
     if os.name == "nt":
         script = str(INSTALLER / "install.ps1").replace("'", "''")
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-                   "& { Get-Content -Raw -Encoding UTF8 -LiteralPath '" + script + "' | Invoke-Expression }"]
+                   "& { Get-Content -Raw -Encoding UTF8 -ErrorAction Stop -LiteralPath '" + script + "' | Invoke-Expression -ErrorAction Stop }"]
         result = subprocess.run(command, input="\n", text=True, capture_output=True, env=env, timeout=300)
     else:
         # Same stdin execution as curl|bash, with candidate bootstrap code served locally.

@@ -22,7 +22,7 @@ The new instance appears after Prism is restarted.
 Paste this command into Windows PowerShell:
 
 ```powershell
-& { Invoke-RestMethod https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/scripts/install/install.ps1 | Invoke-Expression }
+& { Invoke-RestMethod -ErrorAction Stop https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/scripts/install/install.ps1 | Invoke-Expression -ErrorAction Stop }
 ```
 
 Open the Minecraft Launcher once before installing so it has created
