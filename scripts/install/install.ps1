@@ -213,13 +213,17 @@ function Select-Profile($Root, $Manifest) {
 
 function Write-AtomicJson($Path, $Object) {
     $temp = "$Path.tmp-$([guid]::NewGuid().ToString('N'))"
+    $backup = "$Path.backup-$([guid]::NewGuid().ToString('N'))"
     $encoding = New-Object System.Text.UTF8Encoding -ArgumentList $false
     try {
         [IO.File]::WriteAllText($temp, (($Object | ConvertTo-Json -Depth 100) + "`n"), $encoding)
-        if (Test-Path -LiteralPath $Path) { [IO.File]::Replace($temp, $Path, $null) }
+        if (Test-Path -LiteralPath $Path) { [IO.File]::Replace($temp, $Path, $backup) }
         else { [IO.File]::Move($temp, $Path) }
     }
-    finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
+    finally {
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
+        if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force }
+    }
 }
 
 function Install-Mods($ModFiles, $Overrides, [string] $GameDir) {
