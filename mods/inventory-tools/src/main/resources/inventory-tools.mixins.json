@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.rickebo.inventorytools.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["ClientPacketListenerMixin", "InventoryScreenMixin", "AbstractContainerScreenMixin", "ScreenAccessor", "AbstractContainerScreenAccessor"],
+  "injectors": {"defaultRequire": 1}
+}

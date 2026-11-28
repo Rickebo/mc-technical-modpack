@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "inventory_tools",
+  "version": "${version}",
+  "name": "Inventory Tools",
+  "description": "Server-authoritative inventory sorting and compatible stack consolidation.",
+  "authors": ["Rickebo"],
+  "environment": "client",
+  "entrypoints": {"client": ["dev.rickebo.inventorytools.InventoryTools"]},
+  "mixins": ["inventory-tools.mixins.json"],
+  "depends": {"fabricloader": ">=0.20.1", "minecraft": "26.3", "java": ">=25", "fabric-api": "*", "malilib": ">=0.30.2"}
+}
