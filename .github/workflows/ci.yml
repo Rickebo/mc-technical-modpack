@@ -8,6 +8,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,6 +24,20 @@ jobs:
       - run: python scripts/build_pack.py --build-custom
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Test the client mod with the complete pack and a dedicated server
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb mesa-vulkan-drivers
+          xvfb-run -a mods/auto-tool-switch/gradlew -p mods/auto-tool-switch runClientGameTest --console=plain
+          python scripts/prepare_pack_tests.py
+          xvfb-run -a mods/auto-tool-switch/gradlew -p mods/auto-tool-switch runClientGameTest -PpackTestMods="$GITHUB_WORKSPACE/.cache/pack-test-mods" --console=plain
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: auto-tool-switch-test-results
+          path: |
+            mods/auto-tool-switch/build/test-results/
+            mods/auto-tool-switch/build/run/clientGameTest/logs/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: modpack-preview

@@ -1,7 +1,94 @@
 # Auto Tool Switch
 
-Reserved for a custom Fabric auto tool switch mod for Minecraft 26.3 / Java 25.
-Implementation and gameplay behavior will be designed separately.
+Client-only Fabric mod for **Minecraft 26.3**, **Fabric Loader 0.20.1+**, and
+**Java 25+**. Requires Fabric API. Install the standalone release jar in your
+client's `mods/` directory, or use this repository's pack. Nothing is installed
+on a multiplayer server.
 
-When ready, add a Gradle project and `mod.json` as described in the root README.
-There is no placeholder jar or release until then.
+## Behavior
+
+Selects from the nine hotbar slots when an actual survival block-mining action
+starts. It preserves the manual starting item's Silk Touch/Fortune preference,
+including exact Fortune level when Fortune affects the drop, while optimizing
+completion ticks and then expected durability cost. Tool material and total
+enchantment levels are not ranking shortcuts.
+
+Empty slots and ordinary items are genuine candidates. When a tool provides no
+tick or drop benefit, prefer an available non-wearing option. An actual empty
+slot is required to select bare hands; the mod never moves inventory items.
+Silk Touch and shears can substitute when the reviewed loot branch is identical.
+The anchored drop preference survives automatic changes to other tool types or
+an empty slot while holding attack.
+
+The original slot is restored on attack release, leaving block targeting, or
+before an entity attack if it is still valid and no
+manual selection occurred. Scrolling, number-key selection, pick-block, or an
+authoritative slot correction yields control for the rest of that attack hold.
+Locked selected slots, active item use, screens, creative/adventure/spectator,
+air, and unbreakable blocks do not trigger switching. A valid ongoing break is
+not repeatedly reselected. Selected-slot updates are sent before mining starts;
+the mod leaves vanilla mining progress and server permission checks intact.
+
+## Controls
+
+- `/autotool` reports enabled state, durability reserve, and locked slots.
+- `/autotool toggle` enables/disables selection and saves the setting.
+- `/autotool reserve 2` reserves at least two durability after a worst-case hit.
+  The last durability is protected even with reserve zero.
+- `/autotool lock 1` toggles protection of hotbar slot 1; numbers are **1–9**.
+
+Configuration: `config/auto-tool-switch.json`. `restoreOnRelease` defaults to
+true; `debug` enables selection reasons in the log. No keybind is claimed by
+default. When Tweakeroo tool/weapon switching, repair mode, or almost-broken
+swapping is enabled, this mod pauses and shows an actionbar notice. Other mods'
+settings are never rewritten.
+
+## Supported semantics and limits
+
+Drop-equivalence fingerprints cover all 1,201 shipped vanilla 26.3 block loot
+tables, with additional guards for pot cracking, infested blocks, and spawner
+Silk/experience behavior. Suspicious sand/gravel retain manual control.
+Fortune and shear/Silk branches are compared independently from harvest tier.
+Full-yield amethyst harvesting requires a matching harvesting tool. Standard
+candidate mainhand attributes replace the current hotbar contribution in a
+copied calculation; candidate evaluation never equips speculative tools or
+mutates the player's real attributes.
+
+These are **vanilla rules**. Server-private datapacks/plugins can change loot
+without telling the client. Unknown block IDs and non-vanilla item IDs retain
+manual control, and this release does not attempt arbitrary mod-specific mining
+or durability hooks. Pathological mining predictions taking over one million
+progress updates are excluded to bound evaluation time. Slow normal fatigue,
+water, and airborne cases remain covered. Actual mining timing follows vanilla,
+including any delay while the server synchronizes newly held item attributes.
+
+When no eligible safe hotbar choice exists, the mod leaves manual control. It
+does not cancel mining or guarantee the tool you are already holding cannot be
+broken manually. Mending is not treated as guaranteed repair.
+
+## Verification
+
+```sh
+./gradlew test build
+xvfb-run -a ./gradlew runClientGameTest
+```
+
+The test client connects to a dedicated test server and checks real game
+components, speed/tier selection, Silk/Fortune preservation, wear, near-break
+protection, manual overrides, restoration, and instant-break packet ordering.
+CI also loads the pack's pinned third-party jars and checks selection and the
+Tweakeroo conflict guard. That second run skips the server mining packet action:
+Distant Horizons 3.3.4 has a client callback that casts a server world to
+`ClientLevel` in the test harness's shared JVM. The isolated run exercises the
+actual mining packets. Headless rendering is not a graphics-mod compatibility
+certification, and this is not a claim that all 89 review cases have gameplay
+coverage. See the [initial review](../../docs/auto-tool-switch/initial-review.md).
+
+Regenerate drop profiles only when deliberately changing the pinned game:
+
+```sh
+python ../../scripts/generate_loot_profiles.py /path/to/client.jar src/main/resources/auto-tool-loot-profiles.json
+```
+
+Merging module changes into `main` builds the standalone jar, publishes its
+source-tree version and checksum, then builds the pack from that exact release.

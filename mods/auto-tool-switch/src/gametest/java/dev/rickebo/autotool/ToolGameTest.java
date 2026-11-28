@@ -1,0 +1,249 @@
+package dev.rickebo.autotool;
+
+import java.util.ArrayList;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Runs a real client against an independent dedicated test server. No server mod entrypoint. */
+public final class ToolGameTest implements FabricClientGameTest {
+    private static final BlockPos TARGET = new BlockPos(0, 82, -2);
+
+    @Override public void runTest(ClientGameTestContext context) {
+        try (var server = context.worldBuilder().createServer(); var connection = server.connect()) {
+            connection.waitForChunksDownload();
+            server.runCommand("gamemode survival @a");
+            server.runCommand("fill -4 80 -4 4 80 4 minecraft:bedrock");
+            server.runCommand("tp @a 0.5 81 0.5");
+            context.waitTicks(10);
+
+            server.runOnServer(s -> {
+                var p = connection.getServerPlayer();
+                var level = connection.getServerLevel();
+                var silk = new ItemStack(Items.DIAMOND_PICKAXE);
+                silk.enchant(s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), 1);
+                if (!Block.getDrops(Blocks.GLASS.defaultBlockState(), level, TARGET, null, p, ItemStack.EMPTY).isEmpty())
+                    throw new AssertionError("plain glass unexpectedly drops an item");
+                var glass = Block.getDrops(Blocks.GLASS.defaultBlockState(), level, TARGET, null, p, silk);
+                if (glass.size() != 1 || !glass.getFirst().is(Items.GLASS)) throw new AssertionError("Silk glass drop mismatch");
+                for (var block : new Block[]{Blocks.OAK_LEAVES, Blocks.COBWEB}) {
+                    var silkDrops = Block.getDrops(block.defaultBlockState(), level, TARGET, null, p, silk);
+                    var shearsDrops = Block.getDrops(block.defaultBlockState(), level, TARGET, null, p, new ItemStack(Items.SHEARS));
+                    if (silkDrops.size() != 1 || shearsDrops.size() != 1 ||
+                            !ItemStack.isSameItemSameComponents(silkDrops.getFirst(), shearsDrops.getFirst()) ||
+                            silkDrops.getFirst().getCount() != shearsDrops.getFirst().getCount())
+                        throw new AssertionError("Silk/shears equivalence disagrees with actual loot for " + block);
+                }
+            });
+
+            setup(context, server, connection, Blocks.DIRT.defaultBlockState(),
+                    new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_AXE));
+            assertChoice(context, 2, "ineffective tools must lose to an actual empty slot");
+
+            setup(context, server, connection, Blocks.STONE.defaultBlockState(),
+                    new ItemStack(Items.NETHERITE_PICKAXE), new ItemStack(Items.GOLDEN_PICKAXE));
+            assertChoice(context, 1, "gold wins on harvest-compatible stone");
+
+            setup(context, server, connection, Blocks.DIAMOND_ORE.defaultBlockState(),
+                    new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.GOLDEN_PICKAXE));
+            assertChoice(context, 0, "fast gold cannot sacrifice diamond ore drops");
+
+            setup(context, server, connection, Blocks.STONE.defaultBlockState(),
+                    new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.NETHERITE_PICKAXE));
+            server.runOnServer(s -> {
+                var p = connection.getServerPlayer();
+                for (int slot = 0; slot < 2; slot++) p.getInventory().getItem(slot).enchant(
+                        s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY), 5);
+                p.inventoryMenu.broadcastChanges();
+            });
+            connection.waitForClientboundPackets();
+            context.waitTicks(5);
+            assertChoice(context, 0, "equal break ticks keep selected tool");
+
+            setup(context, server, connection, Blocks.GLASS.defaultBlockState(),
+                    new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.NETHERITE_PICKAXE));
+            server.runOnServer(s -> {
+                var p = connection.getServerPlayer();
+                p.getInventory().getItem(0).enchant(s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), 1);
+                p.inventoryMenu.broadcastChanges();
+            });
+            connection.waitForClientboundPackets();
+            context.waitTicks(3);
+            assertChoice(context, 0, "Silk Touch glass drops are preserved");
+            context.runOnClient(mc -> {
+                var intent = DropProfiles.Intent.from(mc.player, mc.player.getMainHandItem());
+                if (DropProfiles.compatible(mc.player, Blocks.SPAWNER.defaultBlockState(), intent, mc.player.getInventory().getItem(1)))
+                    throw new AssertionError("spawner experience intent was discarded");
+                if (DropProfiles.compatible(mc.player, Blocks.SUSPICIOUS_SAND.defaultBlockState(), intent, mc.player.getMainHandItem()))
+                    throw new AssertionError("archaeology block should retain manual control");
+            });
+
+            setup(context, server, connection, Blocks.DIAMOND_ORE.defaultBlockState(),
+                    new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.NETHERITE_PICKAXE));
+            server.runOnServer(s -> {
+                var p = connection.getServerPlayer();
+                var fortune = s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FORTUNE);
+                p.getInventory().getItem(0).enchant(fortune, 3);
+                p.getInventory().getItem(1).enchant(fortune, 2);
+                p.inventoryMenu.broadcastChanges();
+            });
+            connection.waitForClientboundPackets();
+            context.waitTicks(3);
+            assertChoice(context, 0, "Fortune III must not silently downgrade to II");
+
+            setup(context, server, connection, Blocks.DIRT.defaultBlockState(),
+                    new ItemStack(Items.DIAMOND_SHOVEL), new ItemStack(Items.STONE_SHOVEL));
+            server.runOnServer(s -> {
+                var p = connection.getServerPlayer();
+                var tool = p.getInventory().getItem(0);
+                tool.setDamageValue(tool.getMaxDamage() - 2);
+                p.inventoryMenu.broadcastChanges();
+            });
+            connection.waitForClientboundPackets();
+            context.waitTicks(3);
+            assertChoice(context, 1, "near-broken fastest tool must be protected");
+
+            var full = new ItemStack[9];
+            for (int i = 0; i < 9; i++) full[i] = new ItemStack(Items.DIAMOND_PICKAXE);
+            setup(context, server, connection, Blocks.DIRT.defaultBlockState(), full);
+            server.runOnServer(s -> {
+                connection.getServerPlayer().getInventory().setItem(9, new ItemStack(Items.NETHERITE_SHOVEL));
+                connection.getServerPlayer().inventoryMenu.broadcastChanges();
+            });
+            connection.waitForClientboundPackets();
+            assertChoice(context, 0, "no virtual empty slot or main-inventory tool");
+
+            // Latch Silk intent even while temporarily selecting an empty slot for dirt.
+            setup(context, server, connection, Blocks.DIRT.defaultBlockState(), new ItemStack(Items.DIAMOND_PICKAXE));
+            server.runOnServer(s -> {
+                var p = connection.getServerPlayer();
+                p.getInventory().getItem(0).enchant(s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), 1);
+                p.inventoryMenu.broadcastChanges();
+                connection.getServerLevel().setBlock(TARGET.above(), Blocks.GLASS.defaultBlockState(), 3);
+            });
+            connection.waitForClientboundPackets();
+            context.waitTicks(3);
+            context.runOnClient(mc -> {
+                AutoToolSwitch.INSTANCE.reset(false);
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                if (mc.player.getInventory().getSelectedSlot() != 1) throw new AssertionError("dirt should choose empty slot");
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET.above());
+                if (mc.player.getInventory().getSelectedSlot() != 0) throw new AssertionError("automatic empty selection erased Silk intent");
+                AutoToolSwitch.INSTANCE.reset(false);
+            });
+
+            // Shears consume durability on a torch although hand breaks it just as quickly.
+            setup(context, server, connection, Blocks.TORCH.defaultBlockState(), new ItemStack(Items.SHEARS));
+            assertChoice(context, 1, "instant mining still accounts for shears wear");
+            context.runOnClient(mc -> {
+                AutoToolSwitch.INSTANCE.config = new ToolConfig();
+                AutoToolSwitch.INSTANCE.reset(false);
+                if (FabricLoader.getInstance().isModLoaded("distanthorizons")) {
+                    // The harness runs a server in the client JVM. DH's client-only event
+                    // listener casts its server world to ClientLevel. Test our real mining
+                    // packet path in the standalone run; pack mode checks selection only.
+                    AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                } else {
+                    mc.gameMode.startDestroyBlock(TARGET, Direction.UP);
+                }
+                if (mc.player.getInventory().getSelectedSlot() != 1) throw new AssertionError("first click did not select empty slot");
+            });
+            connection.waitForServerboundPackets();
+            if (!FabricLoader.getInstance().isModLoaded("distanthorizons")) {
+                server.waitFor(s -> connection.getServerLevel().getBlockState(TARGET).isAir(), 200);
+                server.runOnServer(s -> {
+                    var p = connection.getServerPlayer();
+                    if (p.getInventory().getItem(0).getDamageValue() != 0) throw new AssertionError("server used wrong tool and damaged shears");
+                });
+            }
+
+            setup(context, server, connection, Blocks.DIRT.defaultBlockState(), new ItemStack(Items.DIAMOND_PICKAXE));
+            // Deliberate selection wins during a real automatic-selection session.
+            context.runOnClient(mc -> {
+                AutoToolSwitch.INSTANCE.reset(false);
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                if (mc.player.getInventory().getSelectedSlot() != 1) throw new AssertionError("automatic session not established");
+                mc.player.getInventory().setSelectedSlot(2);
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                AutoToolSwitch.INSTANCE.reset(true);
+                if (mc.player.getInventory().getSelectedSlot() != 2) throw new AssertionError("manual selection was overridden");
+                mc.player.getInventory().setSelectedSlot(0);
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.invoker().interact(
+                        mc.player, mc.level, net.minecraft.world.InteractionHand.MAIN_HAND, mc.player, null);
+                if (mc.player.getInventory().getSelectedSlot() != 0) throw new AssertionError("combat did not restore manual selection");
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                AutoToolSwitch.INSTANCE.reset(true);
+                if (mc.player.getInventory().getSelectedSlot() != 0) throw new AssertionError("original slot was not restored");
+
+                AutoToolSwitch.INSTANCE.config.lockedSlots.add(1);
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                if (mc.player.getInventory().getSelectedSlot() != 0) throw new AssertionError("locked selection was replaced");
+                AutoToolSwitch.INSTANCE.config.lockedSlots.clear();
+
+                if (FabricLoader.getInstance().isModLoaded("tweakeroo")) {
+                    try {
+                    AutoToolSwitch.INSTANCE.reset(false);
+                    Class<?> toggles = Class.forName("fi.dy.masa.tweakeroo.config.FeatureToggle");
+                    Object toggle = toggles.getField("TWEAK_TOOL_SWITCH").get(null);
+                    boolean old = (boolean) toggles.getMethod("getBooleanValue").invoke(toggle);
+                    try {
+                        toggles.getMethod("setBooleanValue", boolean.class).invoke(toggle, true);
+                        AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                        if (mc.player.getInventory().getSelectedSlot() != 0) throw new AssertionError("Tweakeroo conflict was ignored");
+                    } finally {
+                        toggles.getMethod("setBooleanValue", boolean.class).invoke(toggle, old);
+                    }
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError("Cannot exercise Tweakeroo compatibility", e);
+                    }
+                }
+            });
+            org.slf4j.LoggerFactory.getLogger("auto-tool-switch-test").info(
+                    FabricLoader.getInstance().isModLoaded("distanthorizons")
+                    ? "Pack selection and Tweakeroo compatibility checks passed; mining packets covered by standalone run."
+                    : "Standalone selection, actual loot, manual control, and server mining packet checks passed.");
+        }
+    }
+
+    private static void setup(ClientGameTestContext context, TestServerContext server,
+                              TestServerConnection connection, BlockState state, ItemStack... tools) {
+        context.runOnClient(mc -> AutoToolSwitch.INSTANCE.reset(false));
+        server.runOnServer(s -> {
+            var p = connection.getServerPlayer();
+            p.setGameMode(GameType.SURVIVAL);
+            p.getInventory().clearContent();
+            p.getInventory().setSelectedSlot(0);
+            for (int slot = 0; slot < tools.length; slot++) p.getInventory().setItem(slot, tools[slot]);
+            p.inventoryMenu.broadcastChanges();
+            connection.getServerLevel().setBlock(TARGET, state, 3);
+        });
+        connection.waitForClientboundPackets();
+        context.waitFor(mc -> mc.level != null && mc.level.getBlockState(TARGET).is(state.getBlock()));
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        context.waitTicks(3);
+    }
+
+    private static void assertChoice(ClientGameTestContext context, int expected, String label) {
+        context.runOnClient(mc -> {
+            var choices = new ArrayList<Selection.Candidate>();
+            var state = mc.level.getBlockState(TARGET);
+            var intent = DropProfiles.Intent.from(mc.player, mc.player.getMainHandItem());
+            for (int slot = 0; slot < 9; slot++) choices.add(Mining.evaluate(mc.player, TARGET, state, intent, slot, 2));
+            int actual = Selection.choose(choices, 0);
+            if (actual != expected) throw new AssertionError(label + ": expected " + expected + " got " + actual + " " + choices);
+        });
+    }
+}

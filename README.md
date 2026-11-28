@@ -12,7 +12,8 @@ Use a fresh `mods/` directory when upgrading. Minecraft and Fabric Loader are in
 
 Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling,
 Tweakeroo, Carpet, MiniHUD, MaLiLib, Xaero's Minimap, Xaero's World Map,
-Distant Horizons, and Litematica.
+Distant Horizons, Litematica, and the client-side Auto Tool Switch built in this
+repository. See [Auto Tool Switch](mods/auto-tool-switch/README.md) for controls.
 
 `versions.json` pins the initial installed versions to exact Modrinth version IDs,
 CDN URLs, filenames, and SHA-512 hashes. Jars are downloaded and verified during
@@ -60,7 +61,7 @@ worlds, accounts, server lists, or machine-specific launcher configuration.
 
 ## Add a custom mod
 
-`mods/auto-tool-switch/` reserves space for the planned mod.
+`mods/auto-tool-switch/` contains the first custom client mod.
 The [initial tool-switch review](docs/auto-tool-switch/initial-review.md) records
 the selection policy, source findings, edge cases, and implementation test plan.
 
@@ -88,13 +89,13 @@ module needs them. Choose and include a license when implementing each custom mo
 
 ## Local checks
 
-Python 3.12+ and Git are sufficient for the current pack:
+Build from source with Python 3.12+, Git, and a Java 25 JDK (`JAVA_HOME` or PATH):
 
 ```sh
 python3 -m unittest discover -s tests -v
-python3 scripts/build_pack.py
+python3 scripts/build_pack.py --build-custom
 ```
 
 The result is `dist/mc-technical-modpack.zip` plus a SHA-512 sidecar. No Python
-dependencies are required. Once custom mods exist, production packaging also
+dependencies are required. Production packaging without `--build-custom`
 requires authenticated `gh` access to this repository's mod release assets.
