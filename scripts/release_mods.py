@@ -4,6 +4,7 @@ import os
 
 from common import ROOT, modules, release_exists, run, publish
 from build_mod import build_module
+from release_notes import notes
 
 
 def pack_changed(before):
@@ -16,7 +17,9 @@ def pack_changed(before):
 
 def release():
     released = []
-    for mod in modules():
+    registered = modules()
+    config = json.loads((ROOT / "versions.json").read_text())
+    for mod in registered:
         if release_exists(mod["tag"]):
             continue
         jar, checksum = build_module(mod)
@@ -25,7 +28,8 @@ def release():
         checksums = directory / "checksums.json"
         checksums.write_text(json.dumps({jar.name: checksum}, indent=2) + "\n")
         publish(mod["tag"], [jar, checksums], f"{mod['id']} {mod['release_version']}",
-                f"Source tree: {run('git', 'rev-parse', 'HEAD:mods/' + mod['id'])}")
+                notes(config, [m for m in registered if m.get("include_in_pack", True) or m["id"] == mod["id"]],
+                      f"mod/{mod['id']}/", path=f"mods/{mod['id']}"))
         released.append(mod["tag"])
     handoff = {"sha": run("git", "rev-parse", "HEAD"), "released": released,
                "pack_needed": bool(released) or pack_changed(os.environ.get("BEFORE_SHA"))}

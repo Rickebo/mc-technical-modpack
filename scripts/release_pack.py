@@ -1,7 +1,9 @@
 """Idempotent publication of the pack for the checked-out source commit."""
 import json
+import zipfile
 from common import ROOT, modules, release_exists, run, publish
 from build_pack import build
+from release_notes import notes
 
 
 def release():
@@ -17,9 +19,11 @@ def release():
             raise ValueError(f"Required mod release is not published: {mod['tag']}")
     output = ROOT / "dist" / f"mc-technical-modpack-{config['pack_version']}-{sha[:12]}.zip"
     build(output, ROOT / ".cache/jars")
+    with zipfile.ZipFile(output) as archive:
+        manifest = json.loads(archive.read("pack-manifest.json"))
     publish(tag, [output, output.with_suffix(".zip.sha512")],
             f"Modpack {config['pack_version']} ({sha[:12]})",
-            f"Minecraft {config['minecraft']}; Fabric Loader {config['fabric_loader']}; Java {config['java']}+.\n\nExtract the zip into a matching Fabric instance. Exact versions and source commit are in pack-manifest.json.",
+            notes(config, manifest["custom_mods"], "pack/"),
             latest=True)
 
 
