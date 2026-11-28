@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.gradle/
+**/build/
+dist/
+.release/
+.cache/
