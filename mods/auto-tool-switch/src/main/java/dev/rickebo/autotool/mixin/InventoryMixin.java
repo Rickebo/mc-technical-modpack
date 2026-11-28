@@ -14,6 +14,6 @@ public abstract class InventoryMixin {
     private void autotool$manualSelection(int slot, CallbackInfo ci) {
         var mc = Minecraft.getInstance();
         if (mc.player != null && mc.player.getInventory() == (Object) this)
-            AutoToolSwitch.INSTANCE.manualSelection(mc.player);
+            AutoToolSwitch.INSTANCE.manualSelection(mc.player, slot);
     }
 }

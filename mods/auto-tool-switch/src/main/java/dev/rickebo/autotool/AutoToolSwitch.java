@@ -2,6 +2,7 @@ package dev.rickebo.autotool;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -16,6 +17,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
 import dev.rickebo.autotool.mixin.GameModeAccess;
 import org.slf4j.LoggerFactory;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
@@ -28,9 +30,13 @@ public final class AutoToolSwitch implements ClientModInitializer {
     private int anchorSlot = -1;
     private int expectedSlot = -1;
     private boolean selecting;
-    private boolean yielded;
+    private BlockPos target;
+    private BlockPos manualTarget;
+    private int manualSlot = -1;
+    private final EnumMap<ToolKind, DropProfiles.Intent> toolPreferences = new EnumMap<>(ToolKind.class);
     private boolean conflictNotified;
     private Object world;
+    private Player contextPlayer;
 
     @Override public void onInitializeClient() {
         INSTANCE.config = ToolConfig.load();
@@ -82,16 +88,40 @@ public final class AutoToolSwitch implements ClientModInitializer {
                 "; reserve=" + config.durabilityReserve + "; locked slots=" + config.lockedSlots;
     }
 
-    public void manualSelection(Player owner) {
+    public void manualSelection(Player owner, int slot) {
         var mc = Minecraft.getInstance();
-        if (!selecting && intent != null && owner == mc.player) yielded = true;
+        if (selecting || owner != mc.player || mc.level == null || slot < 0 || slot >= 9) return;
+        ensureContext(mc);
+        manualSlot = slot;
+        var stack = owner.getInventory().getItem(slot);
+        var chosenIntent = DropProfiles.Intent.from(owner, stack);
+        remember(stack, chosenIntent);
+        if (intent != null) {
+            anchor = stack.copy();
+            anchorSlot = expectedSlot = slot;
+            intent = chosenIntent;
+            // Respect the current block, then resume automation at the next target.
+            manualTarget = target;
+        }
+    }
+
+    private void ensureContext(Minecraft mc) {
+        if (mc.level != world || mc.player != contextPlayer) {
+            reset(false);
+            world = mc.level;
+            contextPlayer = mc.player;
+            toolPreferences.clear();
+            manualSlot = mc.player == null ? -1 : mc.player.getInventory().getSelectedSlot();
+        }
+    }
+
+    private void remember(ItemStack stack, DropProfiles.Intent preference) {
+        var kind = ToolKind.of(stack);
+        if (kind != ToolKind.OTHER) toolPreferences.put(kind, preference);
     }
 
     private void tick(Minecraft mc) {
-        if (mc.player == null || mc.level != world) {
-            reset(false);
-            world = mc.level;
-        }
+        ensureContext(mc);
         if (mc.player == null) return;
         if (mc.gui.screen() != null || mc.player.isUsingItem()) {
             reset(false);
@@ -105,7 +135,7 @@ public final class AutoToolSwitch implements ClientModInitializer {
         var mc = Minecraft.getInstance();
         if (config == null || !config.enabled || player != mc.player || mc.level == null || mc.gameMode == null ||
                 mc.gameMode.getPlayerMode() != GameType.SURVIVAL || mc.gui.screen() != null || player.isUsingItem()) return;
-        if (world != mc.level) { reset(false); world = mc.level; }
+        ensureContext(mc);
         if (conflict()) {
             reset(false);
             if (!conflictNotified) mc.player.sendOverlayMessage(Component.literal(
@@ -114,11 +144,14 @@ public final class AutoToolSwitch implements ClientModInitializer {
             return;
         }
         conflictNotified = false;
-        if (yielded) return;
         int selected = player.getInventory().getSelectedSlot();
         if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem())
                 .getNamespace().equals("minecraft")) return;
-        if (expectedSlot >= 0 && selected != expectedSlot) { yielded = true; return; }
+        if (expectedSlot >= 0 && selected != expectedSlot) manualSelection(player, selected);
+        if (manualTarget != null) {
+            if (pos.equals(manualTarget)) return;
+            manualTarget = null;
+        }
         if (config.lockedSlots.contains(selected + 1)) return;
         var access = (GameModeAccess) mc.gameMode;
         if (access.autotool$isDestroying() && pos.equals(access.autotool$destroyBlockPos())) return;
@@ -128,20 +161,64 @@ public final class AutoToolSwitch implements ClientModInitializer {
             anchor = player.getMainHandItem().copy();
             anchorSlot = selected;
             intent = DropProfiles.Intent.from(player, anchor);
+            var kind = ToolKind.of(anchor);
+            if (selected == manualSlot || !toolPreferences.containsKey(kind)) remember(anchor, intent);
         }
+        target = pos.immutable();
+        var targetIntent = intentForBlock(player, pos, state, selected);
         var candidates = new ArrayList<Selection.Candidate>();
         for (int slot = 0; slot < 9; slot++) {
             if (!config.lockedSlots.contains(slot + 1))
-                candidates.add(Mining.evaluate(player, pos, state, intent, slot, config.durabilityReserve));
+                candidates.add(Mining.evaluate(player, pos, state, targetIntent, slot, config.durabilityReserve));
         }
         int chosen = Selection.choose(candidates, selected);
-        if (config.debug) LoggerFactory.getLogger("auto-tool-switch").info("Target {} candidates {} choice {}", state, candidates, chosen);
+        if (config.debug) LoggerFactory.getLogger("auto-tool-switch").info("Target {} preference {} candidates {} choice {}", state, targetIntent, candidates, chosen);
         if (chosen >= 0) {
             select(chosen);
             expectedSlot = chosen;
         } else {
             expectedSlot = selected;
         }
+    }
+
+    private DropProfiles.Intent intentForBlock(Player player, BlockPos pos, BlockState state, int selected) {
+        var dynamic = dynamicIntentForBlock(player, pos, state, selected);
+        var mode = DropPreference.forBlock(config, state);
+        if (mode == DropPreference.DYNAMIC) return dynamic;
+        if (mode == DropPreference.SILK_TOUCH) {
+            var desired = new DropProfiles.Intent(true, dynamic.fortune(), false, dynamic.breaksPots());
+            for (int slot = 0; slot < 9; slot++) {
+                if (!config.lockedSlots.contains(slot + 1) &&
+                        Mining.evaluate(player, pos, state, desired, slot, config.durabilityReserve).eligible()) return desired;
+            }
+            return dynamic;
+        }
+        DropProfiles.Intent best = null;
+        for (int slot = 0; slot < 9; slot++) {
+            if (config.lockedSlots.contains(slot + 1)) continue;
+            int fortune = DropProfiles.level(player, player.getInventory().getItem(slot),
+                    net.minecraft.world.item.enchantment.Enchantments.FORTUNE);
+            var desired = new DropProfiles.Intent(false, fortune, false, dynamic.breaksPots());
+            if ((best == null || fortune > best.fortune()) &&
+                    Mining.evaluate(player, pos, state, desired, slot, config.durabilityReserve).eligible()) best = desired;
+        }
+        return best != null ? best : dynamic;
+    }
+
+    private DropProfiles.Intent dynamicIntentForBlock(Player player, BlockPos pos, BlockState state, int selected) {
+        var kind = ToolKind.forBlock(state);
+        if (kind == ToolKind.OTHER || (ToolKind.of(anchor) != kind && anchor.getDestroySpeed(state) > 1)) return intent;
+        var remembered = toolPreferences.get(kind);
+        var appropriate = new ArrayList<Selection.Candidate>();
+        for (int slot = 0; slot < 9; slot++) {
+            var stack = player.getInventory().getItem(slot);
+            if (config.lockedSlots.contains(slot + 1) || ToolKind.of(stack) != kind || stack.getDestroySpeed(state) <= 1) continue;
+            appropriate.add(Mining.evaluate(player, pos, state,
+                    remembered != null ? remembered : DropProfiles.Intent.from(player, stack), slot, config.durabilityReserve));
+        }
+        int best = Selection.choose(appropriate, selected);
+        if (best < 0) return intent;
+        return remembered != null ? remembered : DropProfiles.Intent.from(player, player.getInventory().getItem(best));
     }
 
     private void select(int slot) {
@@ -157,7 +234,7 @@ public final class AutoToolSwitch implements ClientModInitializer {
 
     public void reset(boolean restore) {
         var mc = Minecraft.getInstance();
-        if (restore && config != null && config.restoreOnRelease && !yielded && anchorSlot >= 0 &&
+        if (restore && config != null && config.restoreOnRelease && anchorSlot >= 0 &&
                 mc.player != null && mc.level == world && mc.player.getInventory().getSelectedSlot() == expectedSlot) {
             var current = mc.player.getInventory().getItem(anchorSlot);
             if (((current.isEmpty() && anchor.isEmpty()) || current.is(anchor.getItem())) &&
@@ -167,7 +244,7 @@ public final class AutoToolSwitch implements ClientModInitializer {
         intent = null;
         anchor = ItemStack.EMPTY;
         anchorSlot = expectedSlot = -1;
-        yielded = false;
+        target = manualTarget = null;
     }
 
     private static boolean conflict() {

@@ -8,6 +8,9 @@ import fi.dy.masa.malilib.config.options.BooleanHotkeyGuiWrapper;
 import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
 import fi.dy.masa.malilib.config.options.ConfigHotkey;
 import fi.dy.masa.malilib.config.options.ConfigInteger;
+import fi.dy.masa.malilib.config.options.ConfigOptionList;
+import fi.dy.masa.malilib.config.options.ConfigStringList;
+import com.google.common.collect.ImmutableList;
 import fi.dy.masa.malilib.event.InputEventHandler;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.hotkeys.IHotkey;
@@ -30,6 +33,9 @@ public final class GuiSettings {
     public static final ConfigInteger RESERVE = new ConfigInteger("durabilityReserve", 2, 0, 10000).apply(PREFIX);
     public static final ConfigBooleanHotkeyed RESTORE = toggle("restoreOnRelease", true);
     public static final ConfigBooleanHotkeyed DEBUG = toggle("debug", false);
+    public static final ConfigOptionList PREFERENCE = new ConfigOptionList("dropPreference", DropPreference.DYNAMIC).apply(PREFIX);
+    public static final ConfigStringList FORTUNE_BLOCKS = new ConfigStringList("fortuneOverrides", ImmutableList.copyOf(ToolConfig.DEFAULT_FORTUNE_BLOCKS)).apply(PREFIX);
+    public static final ConfigStringList SILK_BLOCKS = new ConfigStringList("silkOverrides", ImmutableList.of()).apply(PREFIX);
     public static final ConfigHotkey OPEN = new ConfigHotkey("openConfigGui", "V,C",
             KeybindSettings.create(KeybindSettings.Context.ANY, KeyAction.PRESS, false, true, false, true)).apply(PREFIX);
     public static final List<ConfigBooleanHotkeyed> LOCKS = IntStream.rangeClosed(1, 9)
@@ -41,7 +47,8 @@ public final class GuiSettings {
         return new ConfigBooleanHotkeyed(name, value, "").apply(PREFIX);
     }
 
-    public static List<IConfigBase> general() { return List.of(ENABLED, RESERVE, RESTORE, DEBUG); }
+    public static List<IConfigBase> general() { return List.of(ENABLED, PREFERENCE, RESERVE, RESTORE, DEBUG); }
+    public static List<IConfigBase> overrides() { return List.of(FORTUNE_BLOCKS, SILK_BLOCKS); }
 
     private static List<ConfigBooleanHotkeyed> toggles() {
         var options = new ArrayList<>(List.of(ENABLED, RESTORE, DEBUG));
@@ -75,6 +82,18 @@ public final class GuiSettings {
                 config().durabilityReserve = option.getIntegerValue();
                 config().save();
             }
+        });
+        PREFERENCE.setValueChangeCallback(option -> {
+            if (!refreshing) {
+                config().dropPreference = (DropPreference) option.getOptionListValue();
+                config().save();
+            }
+        });
+        FORTUNE_BLOCKS.setValueChangeCallback(option -> {
+            if (!refreshing) { config().fortuneOverrides = new ArrayList<>(option.getStrings()); config().save(); }
+        });
+        SILK_BLOCKS.setValueChangeCallback(option -> {
+            if (!refreshing) { config().silkOverrides = new ArrayList<>(option.getStrings()); config().save(); }
         });
         for (int i = 0; i < LOCKS.size(); i++) {
             int slot = i + 1;
@@ -136,6 +155,9 @@ public final class GuiSettings {
             RESERVE.setIntegerValue(config().durabilityReserve);
             RESTORE.setBooleanValue(config().restoreOnRelease);
             DEBUG.setBooleanValue(config().debug);
+            PREFERENCE.setOptionListValue(config().dropPreference);
+            FORTUNE_BLOCKS.setStrings(config().fortuneOverrides);
+            SILK_BLOCKS.setStrings(config().silkOverrides);
             for (int i = 0; i < LOCKS.size(); i++) LOCKS.get(i).setBooleanValue(config().lockedSlots.contains(i + 1));
         } finally { refreshing = false; }
     }

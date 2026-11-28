@@ -8,7 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 public final class ToolConfigScreen extends GuiConfigsBase {
-    private enum Tab { GENERAL, HOTBAR, HOTKEYS }
+    private enum Tab { GENERAL, HOTBAR, HOTKEYS, OVERRIDES }
     private static Tab tab = Tab.GENERAL;
 
     public ToolConfigScreen() {
@@ -22,7 +22,7 @@ public final class ToolConfigScreen extends GuiConfigsBase {
         clearOptions();
         int x = 10;
         for (Tab next : Tab.values()) {
-            String label = switch (next) { case GENERAL -> "General"; case HOTBAR -> "Hotbar"; case HOTKEYS -> "Hotkeys"; };
+            String label = switch (next) { case GENERAL -> "General"; case HOTBAR -> "Hotbar"; case HOTKEYS -> "Hotkeys"; case OVERRIDES -> "Overrides"; };
             var button = new ButtonGeneric(x, 26, -1, 20, label);
             button.setEnabled(tab != next);
             addButton(button, (clicked, mouse) -> {
@@ -42,6 +42,7 @@ public final class ToolConfigScreen extends GuiConfigsBase {
             case GENERAL -> GuiSettings.general();
             case HOTBAR -> GuiSettings.LOCKS;
             case HOTKEYS -> GuiSettings.hotkeyRows();
+            case OVERRIDES -> GuiSettings.overrides();
         });
     }
 

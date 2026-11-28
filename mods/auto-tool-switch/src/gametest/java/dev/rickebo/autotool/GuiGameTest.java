@@ -44,6 +44,12 @@ public final class GuiGameTest implements FabricClientGameTest {
                         GuiSettings.RESTORE.getBooleanValue() || !GuiSettings.DEBUG.getBooleanValue() ||
                         !GuiSettings.LOCKS.get(1).getBooleanValue() || !GuiSettings.LOCKS.get(7).getBooleanValue())
                     throw new AssertionError("GUI did not preserve legacy settings");
+                if (AutoToolSwitch.INSTANCE.config.dropPreference != DropPreference.DYNAMIC ||
+                        !AutoToolSwitch.INSTANCE.config.fortuneOverrides.equals(ToolConfig.DEFAULT_FORTUNE_BLOCKS))
+                    throw new AssertionError("legacy config did not get Dynamic and default ores");
+                clickOption((ToolConfigScreen) mc.gui.screen(), "dropPreference", "ConfigButtonOptionList");
+                if (AutoToolSwitch.INSTANCE.config.dropPreference != DropPreference.SILK_TOUCH)
+                    throw new AssertionError("GUI preference did not update runtime");
                 if (!GuiSettings.RESERVE.getTranslatedName().equals("Durability reserve"))
                     throw new AssertionError("untranslated GUI label: " + GuiSettings.RESERVE.getTranslatedName());
                 clickOption((ToolConfigScreen) mc.gui.screen(), "enabled", "ConfigButtonBoolean");
@@ -68,7 +74,17 @@ public final class GuiGameTest implements FabricClientGameTest {
             });
             context.waitTicks(2);
             context.takeScreenshot("auto-tool-switch-hotbar");
-            context.runOnClient(mc -> clickTab((ToolConfigScreen) mc.gui.screen(), "Hotkeys"));
+            context.runOnClient(mc -> {
+                clickTab((ToolConfigScreen) mc.gui.screen(), "Overrides");
+                clickOption((ToolConfigScreen) mc.gui.screen(), "fortuneOverrides", "ConfigButtonStringList");
+            });
+            context.waitFor(mc -> mc.gui.screen() != null && mc.gui.screen().getClass().getSimpleName().contains("StringList"));
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            context.waitForScreen(ToolConfigScreen.class);
+            context.runOnClient(mc -> {
+                GuiSettings.SILK_BLOCKS.setStrings(List.of("minecraft:diamond_ore"));
+                clickTab((ToolConfigScreen) mc.gui.screen(), "Hotkeys");
+            });
             context.runOnClient(mc -> clickOption((ToolConfigScreen) mc.gui.screen(), "openConfigGui", "ConfigButtonKeybind"));
             chord(context, InputConstants.KEY_V, InputConstants.KEY_B);
             context.getInput().pressKey(InputConstants.KEY_ESCAPE);
@@ -81,7 +97,8 @@ public final class GuiGameTest implements FabricClientGameTest {
             context.waitForScreen(TitleScreen.class);
             context.runOnClient(mc -> {
                 var loaded = ToolConfig.load();
-                if (!loaded.enabled || loaded.durabilityReserve != 11 || loaded.restoreOnRelease ||
+                if (loaded.dropPreference != DropPreference.SILK_TOUCH || !loaded.silkOverrides.equals(List.of("minecraft:diamond_ore")) ||
+                        !loaded.enabled || loaded.durabilityReserve != 11 || loaded.restoreOnRelease ||
                         !loaded.debug || !loaded.lockedSlots.containsAll(List.of(1, 2, 8)))
                     throw new AssertionError("GUI settings did not persist");
                 AutoToolSwitch.INSTANCE.config = loaded;
