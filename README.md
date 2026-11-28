@@ -6,7 +6,7 @@ installation instructions, and a manifest of exact versions and checksums.
 
 ## Install or update
 
-Close the target Minecraft instance, then paste the command for your platform.
+Close Minecraft and its launcher, then paste the command for your platform.
 The installer offers an existing compatible profile or a new profile and replaces
 older pack-managed mods while preserving unrelated mods, configs, and worlds.
 
@@ -33,10 +33,13 @@ Use a fresh `mods/` directory when upgrading. Minecraft and Fabric Loader are in
 
 Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling,
 Tweakeroo, Carpet, MiniHUD, MaLiLib, Xaero's Minimap, Xaero's World Map,
-Distant Horizons, Litematica, and two client-side mods built in this repository:
-[Auto Tool Switch](mods/auto-tool-switch/README.md) and
-[Inventory Tools](mods/inventory-tools/README.md). Their module READMEs describe
-the GUI controls, hotkeys, and behavior.
+Distant Horizons, Litematica, and three mods built in this repository:
+[Auto Tool Switch](mods/auto-tool-switch/README.md),
+[Inventory Tools](mods/inventory-tools/README.md), and
+[Mob Utils](mods/mob-utils/README.md). Auto Tool Switch and Inventory Tools run
+on the client. Mob Utils also provides a Fabric server component for permitted
+villager-trade edits; install its standalone jar and Fabric API on that server.
+See the module READMEs for controls and commands.
 
 `versions.json` pins the initial installed versions to exact Modrinth version IDs,
 CDN URLs, filenames, and SHA-512 hashes. Jars are downloaded and verified during
@@ -84,7 +87,8 @@ worlds, accounts, server lists, or machine-specific launcher configuration.
 
 ## Add a custom mod
 
-`mods/auto-tool-switch/` and `mods/inventory-tools/` are independent custom client mods.
+`mods/auto-tool-switch/`, `mods/inventory-tools/`, and `mods/mob-utils/` are
+independent custom mods. Mob Utils uses one jar on both client and server.
 The [initial tool-switch review](docs/auto-tool-switch/initial-review.md) records
 the selection policy, source findings, edge cases, and implementation test plan.
 

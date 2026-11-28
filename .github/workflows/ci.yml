@@ -24,22 +24,27 @@ jobs:
       - run: python scripts/build_pack.py --build-custom
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Test both client mods with the complete pack and a dedicated server
+      - name: Test client mods with the complete pack and a dedicated server
         env:
           SDL_VIDEODRIVER: x11
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y xvfb mesa-vulkan-drivers
-          for module in auto-tool-switch inventory-tools; do
+          for module in auto-tool-switch inventory-tools mob-utils; do
             xvfb-run -a "mods/$module/gradlew" -p "mods/$module" runClientGameTest --console=plain
-            python scripts/prepare_pack_tests.py --own-mod-id "${module//-/_}" --output ".cache/pack-test-mods/$module"
+            provided=(--provided-mod-id fabric-api)
+            [[ "$module" == mob-utils ]] || provided+=(--provided-mod-id malilib)
+            python scripts/prepare_pack_tests.py --own-mod-id "${module//-/_}" --output ".cache/pack-test-mods/$module" "${provided[@]}"
             xvfb-run -a "mods/$module/gradlew" -p "mods/$module" runClientGameTest -PpackTestMods="$GITHUB_WORKSPACE/.cache/pack-test-mods/$module" --console=plain
           done
+      - name: Verify Mob Utils dedicated server startup and shutdown
+        run: python scripts/test_mob_server.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: client-mod-test-results
           path: |
+            mods/*/build/server-smoke.log
             mods/*/build/test-results/
             mods/*/build/run/clientGameTest/logs/
             mods/*/build/run/clientGameTest/screenshots/

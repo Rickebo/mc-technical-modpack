@@ -57,7 +57,7 @@ function Get-ReleaseAssets([string] $Temp) {
     $apiUrl = if ($env:MC_PACK_RELEASE_API_URL) { $env:MC_PACK_RELEASE_API_URL } else { $releaseApi }
     $apiFile = Join-Path $Temp 'release.json'
     Get-BytesFromUrl $apiUrl $apiFile 5000000
-    $release = Get-Content -Raw -LiteralPath $apiFile | ConvertFrom-Json
+    $release = Get-Content -Raw -Encoding UTF8 -LiteralPath $apiFile | ConvertFrom-Json
     if ($release.tag_name -notlike 'pack/*') { throw 'The latest GitHub release is not a modpack release.' }
     $assets = @($release.assets)
     $pack = $assets | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch '\.zip\.sha512$' } | Select-Object -First 1
@@ -80,7 +80,7 @@ function Get-ValidatedPack([string] $Temp) {
     $sidecarPath = Join-Path $Temp 'pack.sha512'
     Get-BytesFromUrl $packUrl $zipPath $maxDownload
     Get-BytesFromUrl $sidecarUrl $sidecarPath 4096
-    $sidecarText = (Get-Content -Raw -LiteralPath $sidecarPath).Trim()
+    $sidecarText = (Get-Content -Raw -Encoding UTF8 -LiteralPath $sidecarPath).Trim()
     if ($sidecarText -notmatch '^([0-9a-fA-F]{128})\s+(\S+)$') { throw 'The SHA-512 sidecar has an invalid format.' }
     if ($Matches[2] -ne $assetName) { throw 'The SHA-512 sidecar names a different archive.' }
     if ((Get-Hash ([System.IO.File]::ReadAllBytes($zipPath))) -ne $Matches[1].ToLowerInvariant()) { throw 'The modpack SHA-512 does not match its release sidecar.' }
@@ -178,7 +178,7 @@ function Select-LauncherProfilesFile($Root) {
 
 function Select-Profile($Root, $Manifest) {
     $profileFile = Select-LauncherProfilesFile $Root
-    $profilesData = Get-Content -Raw -LiteralPath $profileFile | ConvertFrom-Json
+    $profilesData = Get-Content -Raw -Encoding UTF8 -LiteralPath $profileFile | ConvertFrom-Json
     if ($null -eq $profilesData.profiles) { $profilesData | Add-Member -NotePropertyName profiles -NotePropertyValue ([pscustomobject]@{}) }
     $versionId = "fabric-loader-$($Manifest.fabric_loader)-$($Manifest.minecraft)"
     $profiles = @()
@@ -293,7 +293,7 @@ try {
     $manifestUrl = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
     $manifestFile = Join-Path $tempRoot 'minecraft-versions.json'
     Get-BytesFromUrl $manifestUrl $manifestFile 5000000
-    $versionManifest = Get-Content -Raw -LiteralPath $manifestFile | ConvertFrom-Json
+    $versionManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestFile | ConvertFrom-Json
     $gameVersion = @($versionManifest.versions | Where-Object { $_.id -eq $manifest.minecraft } | Select-Object -First 1)
     if ($gameVersion.Count -ne 1) { throw "Minecraft $($manifest.minecraft) is not present in the official version manifest." }
     $gameFile = Join-Path $tempRoot 'minecraft-version.json'
@@ -306,7 +306,7 @@ try {
     $loaderUrl = "https://meta.fabricmc.net/v2/versions/loader/$($manifest.minecraft)/$($manifest.fabric_loader)/profile/json"
     $loaderFile = Join-Path $tempRoot 'fabric-loader.json'
     Get-BytesFromUrl $loaderUrl $loaderFile 5000000
-    $loader = Get-Content -Raw -LiteralPath $loaderFile | ConvertFrom-Json
+    $loader = Get-Content -Raw -Encoding UTF8 -LiteralPath $loaderFile | ConvertFrom-Json
     if ($loader.id -ne $versionId -or $loader.inheritsFrom -ne $manifest.minecraft) { throw 'Fabric Meta returned a loader profile for a different game or loader version.' }
     $gameVersionDir = Join-Path (Join-Path $root 'versions') $manifest.minecraft
     [void][IO.Directory]::CreateDirectory($gameVersionDir)

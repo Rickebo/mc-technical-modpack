@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.rickebo.mobutils.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["EntityGlowMixin"],
+  "injectors": {"defaultRequire": 1}
+}
