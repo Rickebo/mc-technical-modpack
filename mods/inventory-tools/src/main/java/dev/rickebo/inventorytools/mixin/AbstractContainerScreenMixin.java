@@ -34,11 +34,24 @@ public abstract class AbstractContainerScreenMixin {
     private void inventorytools$protectCursor(MouseButtonEvent event, boolean doubleClick,
                                                CallbackInfoReturnable<Boolean> cir) {
         if (InventoryTools.INSTANCE.shouldBlockContainerInput()) cir.setReturnValue(true);
+        else InventoryTools.INSTANCE.onContainerInteraction();
     }
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void inventorytools$protectCursor(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         if (InventoryTools.INSTANCE.shouldBlockContainerInput() && event.key() != InputConstants.KEY_ESCAPE)
             cir.setReturnValue(true);
+        else InventoryTools.INSTANCE.onContainerInteraction();
     }
+    @Inject(method = "mouseReleased", at = @At("HEAD"))
+    private void inventorytools$releaseActivity(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
+        InventoryTools.INSTANCE.onContainerInteraction();
+    }
+
+    @Inject(method = "mouseDragged", at = @At("HEAD"))
+    private void inventorytools$dragActivity(MouseButtonEvent event, double dx, double dy,
+                                            CallbackInfoReturnable<Boolean> cir) {
+        InventoryTools.INSTANCE.onContainerInteraction();
+    }
+
 }
