@@ -120,13 +120,12 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
             connection.waitForClientboundPackets();
             context.waitForScreen(MerchantScreen.class);
             AtomicReference<MerchantOffer> assignedOffer = new AtomicReference<>();
+            server.runCommand("op @a");
+            connection.waitForClientboundPackets();
+            // Exercise normal chat dispatch, including Fabric's client-command hook.
+            context.runOnClient(mc -> mc.player.connection.sendCommand("mobutils trade feather_falling 4"));
+            connection.waitForServerboundPackets();
             server.runOnServer(game -> {
-                var source = connection.getServerPlayer().createCommandSourceStack().withPermission(PermissionSet.ALL_PERMISSIONS);
-                try {
-                    game.getCommands().getDispatcher().execute("mobutils trade minecraft:feather_falling 4", source);
-                } catch (CommandSyntaxException e) {
-                    throw new AssertionError("Trade command failed to parse", e);
-                }
                 Villager villager = (Villager) connection.getServerPlayer().level().getEntity(entityId.get());
                 MerchantOffers offers = villager.getOffers();
                 if (villager.getVillagerData().level() != 3 || villager.getVillagerXp() != 137)
