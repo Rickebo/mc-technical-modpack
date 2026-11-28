@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "auto_tool_switch",
+  "version": "${version}",
+  "name": "Auto Tool Switch",
+  "description": "Hotbar tool selection that preserves drop intent and avoids needless wear.",
+  "authors": ["Rickebo"],
+  "environment": "client",
+  "entrypoints": {"client": ["dev.rickebo.autotool.AutoToolSwitch"]},
+  "mixins": ["auto-tool-switch.mixins.json"],
+  "depends": {"fabricloader": ">=0.20.1", "minecraft": "26.3", "java": ">=25", "fabric-api": "*"}
+}
