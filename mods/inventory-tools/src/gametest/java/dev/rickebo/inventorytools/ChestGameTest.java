@@ -21,6 +21,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.inventory.ChestMenu;
+import dev.rickebo.inventorytools.mixin.AbstractContainerScreenAccessor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -89,12 +90,124 @@ public final class ChestGameTest implements FabricClientGameTest {
                 if (sorted(shared.chest)) throw new AssertionError("Server chest correction did not cancel remaining work");
             });
             close(context, connection);
+            verifyAutosortTransfers(context, server, connection, 3);
+            verifyAutosortTransfers(context, server, connection, 6);
         } finally {
             context.runOnClient(mc -> {
                 InventoryTools.INSTANCE.config = original;
                 InventoryTools.INSTANCE.resetAutoSortObservation();
             });
         }
+    }
+
+    private static void verifyAutosortTransfers(ClientGameTestContext context, TestDedicatedServerContext server,
+                                                TestDedicatedServerConnection connection, int rows) {
+        context.runOnClient(mc -> {
+            InventoryTools.INSTANCE.config.autoSort = false;
+            InventoryTools.INSTANCE.config.debounceTicks = 8;
+            InventoryTools.INSTANCE.resetAutoSortObservation();
+        });
+        Fixture fixture = open(context, server, connection, rows);
+        server.runOnServer(s -> {
+            var player = connection.getServerPlayer();
+            // A full hotbar forces vanilla quick-moves into main storage.
+            for (int slot = 1; slot < 8; slot++) player.getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
+            player.containerMenu.broadcastChanges();
+        });
+        connection.waitForClientboundPackets();
+        context.runOnClient(mc -> clickSort((ContainerScreen) mc.gui.screen()));
+        context.waitFor(mc -> sorted(((ChestMenu) mc.player.containerMenu).getContainer()), 300);
+        context.runOnClient(mc -> {
+            InventoryTools.INSTANCE.config.autoSort = true;
+            InventoryTools.INSTANCE.resetAutoSortObservation();
+        });
+        context.waitFor(mc -> ordered(mc.player.getInventory(), 9, 27), 300);
+        connection.waitForServerboundPackets();
+        var expected = new AtomicReference<Map<String, Integer>>();
+        var hotbar = new AtomicReference<List<ItemStack>>();
+        server.runOnServer(s -> {
+            expected.set(combinedTotals(fixture.chest, connection.getServerPlayer().getInventory()));
+            var before = new ArrayList<ItemStack>();
+            for (int i = 0; i < 9; i++) before.add(connection.getServerPlayer().getInventory().getItem(i).copy());
+            hotbar.set(before);
+        });
+        context.runOnClient(mc -> {
+            clickSlot((ContainerScreen) mc.gui.screen(), 0, InputConstants.MOD_SHIFT);
+            clickSlot((ContainerScreen) mc.gui.screen(), 1, InputConstants.MOD_SHIFT);
+        });
+        context.waitTicks(3);
+        connection.waitForServerboundPackets();
+        server.runOnServer(s -> {
+            if (!fixture.chest.getItem(0).isEmpty() || !fixture.chest.getItem(1).isEmpty()
+                    || !connection.getServerPlayer().getInventory().getItem(9).is(Items.DIAMOND))
+                throw new AssertionError("Autosort rearranged slots during a shift-click burst");
+        });
+        context.runOnClient(mc -> clickSlot((ContainerScreen) mc.gui.screen(), rows * 9 + 2, 0));
+        context.waitTicks(6);
+        server.runOnServer(s -> {
+            if (!connection.getServerPlayer().getInventory().getItem(9).is(Items.DIAMOND))
+                throw new AssertionError("A new click without item changes did not restart the quiet period");
+        });
+        context.waitFor(mc -> ordered(mc.player.getInventory(), 9, 27)
+                && mc.player.getInventory().getItem(9).is(Items.COBBLESTONE)
+                && mc.player.getInventory().getItem(9).getCount() == 64
+                && mc.player.getInventory().getItem(10).getCount() == 6, 300);
+        connection.waitForServerboundPackets();
+        server.runOnServer(s -> {
+            if (!fixture.chest.getItem(0).isEmpty() || !fixture.chest.getItem(1).isEmpty())
+                throw new AssertionError("Main-inventory autosort rearranged the chest");
+        });
+        // Shift-click both stacks back; main storage should compact after each removal.
+        for (int count : new int[]{64, 6}) {
+            context.runOnClient(mc -> clickSlot((ContainerScreen) mc.gui.screen(), rows * 9, InputConstants.MOD_SHIFT));
+            context.waitFor(mc -> ordered(mc.player.getInventory(), 9, 27)
+                    && (count == 64 ? mc.player.getInventory().getItem(9).getCount() == 6
+                                    : mc.player.getInventory().getItem(9).is(Items.DIAMOND)), 300);
+        }
+        // Picking up from main storage leaves a deliberate hole until the cursor is placed.
+        context.runOnClient(mc -> clickSlot((ContainerScreen) mc.gui.screen(), rows * 9, 0));
+        context.waitFor(mc -> !mc.player.containerMenu.getCarried().isEmpty());
+        context.waitTicks(20);
+        connection.waitForServerboundPackets();
+        server.runOnServer(s -> {
+            var player = connection.getServerPlayer();
+            if (!player.getInventory().getItem(9).isEmpty() || !player.getInventory().getItem(10).is(Items.DIRT)
+                    || player.containerMenu.getCarried().getCount() != 3)
+                throw new AssertionError("Autosort interfered with an occupied cursor");
+        });
+        context.runOnClient(mc -> clickSlot((ContainerScreen) mc.gui.screen(), rows * 9 + 2, 0));
+        context.waitFor(mc -> ordered(mc.player.getInventory(), 9, 27)
+                && mc.player.getInventory().getItem(9).is(Items.DIAMOND)
+                && mc.player.containerMenu.getCarried().isEmpty(), 300);
+        connection.waitForServerboundPackets();
+        server.runOnServer(s -> {
+            var player = connection.getServerPlayer();
+            if (!expected.get().equals(combinedTotals(fixture.chest, player.getInventory())))
+                throw new AssertionError("Transfer autosort lost or duplicated items");
+            for (int i = 0; i < 9; i++)
+                if (!ItemStack.matches(hotbar.get().get(i), player.getInventory().getItem(i)))
+                    throw new AssertionError("Transfer autosort changed hotbar slot " + i);
+            if (!sorted(fixture.chest) || !ordered(player.getInventory(), 9, 27))
+                throw new AssertionError("Main storage did not retain sort or user transfers changed the expected chest layout");
+        });
+        context.runOnClient(mc -> InventoryTools.INSTANCE.config.autoSort = false);
+        close(context, connection);
+    }
+
+    private static Map<String, Integer> combinedTotals(Container chest, Container player) {
+        var result = totals(chest);
+        totals(player).forEach((key, count) -> result.merge(key, count, Integer::sum));
+        return result;
+    }
+
+    private static void clickSlot(ContainerScreen screen, int index, int modifiers) {
+        var position = (AbstractContainerScreenAccessor) screen;
+        var slot = screen.getMenu().slots.get(index);
+        var event = new MouseButtonEvent(position.inventorytools$leftPos() + slot.x + 8d,
+                position.inventorytools$topPos() + slot.y + 8d,
+                new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, modifiers));
+        screen.mouseClicked(event, false);
+        screen.mouseReleased(event);
     }
 
     private static Fixture open(ClientGameTestContext context, TestDedicatedServerContext server,
@@ -196,11 +309,17 @@ public final class ChestGameTest implements FabricClientGameTest {
     }
 
     private static boolean sorted(Container container) {
+        return ordered(container, 0, container.getContainerSize());
+    }
+
+    private static boolean ordered(Container container, int first, int count) {
         String previous = null;
         int previousCount = Integer.MAX_VALUE;
-        for (int i = 0; i < container.getContainerSize(); i++) {
+        boolean emptySeen = false;
+        for (int i = first; i < first + count; i++) {
             var stack = container.getItem(i);
-            if (stack.isEmpty()) return false; // This fixture starts and ends completely full.
+            if (stack.isEmpty()) { emptySeen = true; continue; }
+            if (emptySeen) return false;
             String key = BuiltInRegistries.ITEM.getKey(stack.getItem()) + "/" + stack.getComponents();
             if (previous != null && (previous.compareTo(key) > 0 || (previous.equals(key) && previousCount < stack.getCount()))) return false;
             previous = key;

@@ -50,8 +50,8 @@ public final class InventoryGameTest implements FabricClientGameTest {
                 assertSorted(mc.player.getInventory());
             });
 
-            // Auto sort is debounced, uses the same click engine, and waits while a screen/container
-            // owns the menu. The player storage changes below are server-side test fixtures only.
+            // Auto sort is debounced and defers unsupported screens, while the player region
+            // remains sortable inside a chest menu. Changes below are server-side test fixtures.
             context.runOnClient(mc -> {
                 InventoryTools.INSTANCE.config.autoSort = true;
                 InventoryTools.INSTANCE.config.debounceTicks = 8;
@@ -94,13 +94,14 @@ public final class InventoryGameTest implements FabricClientGameTest {
                 connection.getServerPlayer().containerMenu.broadcastChanges();
             });
             connection.waitForClientboundPackets();
-            context.waitTicks(25);
+            context.waitFor(mc -> isConsolidated(mc.player.getInventory().getItem(9),
+                    mc.player.getInventory().getItem(10), Items.DIRT, 5)
+                    && mc.player.containerMenu.getCarried().isEmpty(), 150);
+            connection.waitForServerboundPackets();
             server.runOnServer(s -> {
-                var inventory = connection.getServerPlayer().getInventory();
-                if (inventory.getItem(20).getCount() != 2 || inventory.getItem(21).getCount() != 3)
-                    throw new AssertionError("Autosort touched player storage while a container was open");
+                assertSingleStack(connection, Items.DIRT, 5);
                 for (int slot = 0; slot < chest.getContainerSize(); slot++)
-                    if (!chest.getItem(slot).isEmpty()) throw new AssertionError("Autosort touched the container");
+                    if (!chest.getItem(slot).isEmpty()) throw new AssertionError("Autosort transferred items into the chest");
                 connection.getServerPlayer().closeContainer();
             });
             connection.waitForClientboundPackets();
@@ -154,7 +155,11 @@ public final class InventoryGameTest implements FabricClientGameTest {
                 GuiSettings.open();
             });
             context.waitForScreen(InventoryToolsConfigScreen.class);
-            context.runOnClient(mc -> mc.gui.setScreen(null));
+            context.runOnClient(mc -> {
+                if (!GuiSettings.AUTO_SORT.getTranslatedName().equals("Autosort main inventory"))
+                    throw new AssertionError("Autosort GUI label did not explain the player-only scope");
+                mc.gui.setScreen(null);
+            });
         }
     }
 

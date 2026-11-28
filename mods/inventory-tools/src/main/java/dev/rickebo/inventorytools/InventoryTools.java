@@ -1,6 +1,7 @@
 package dev.rickebo.inventorytools;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
@@ -31,6 +32,7 @@ public final class InventoryTools implements ClientModInitializer {
     private long tick;
     private List<InventoryPlanner.Stack> observed;
     private long autoSortAt = -1;
+    private long lastInteractionTick = -1000;
 
     @Override public void onInitializeClient() {
         INSTANCE.config = InventoryConfig.load();
@@ -61,6 +63,7 @@ public final class InventoryTools implements ClientModInitializer {
 
     public void requestManualSort(String origin) {
         Minecraft mc = Minecraft.getInstance();
+        if (job != null && job.automatic && job.cancelRequested) recoverOrFinish(mc);
         if (job != null) {
             tell("Inventory sort is already running.");
             return;
@@ -104,8 +107,21 @@ public final class InventoryTools implements ClientModInitializer {
         if (job != null) job.cancelRequested = true;
     }
 
+    /** Native screen input restarts the quiet period; our packet clicks do not call this. */
+    public void onContainerInteraction() {
+        lastInteractionTick = tick;
+        if (job != null && job.automatic) job.cancelRequested = true;
+    }
+
+    private boolean interactionBusy(Minecraft mc) {
+        if (!(mc.gui.screen() instanceof ContainerScreen || mc.gui.screen() instanceof InventoryScreen)) return false;
+        return tick - lastInteractionTick < config.debounceTicks || mc.mouseHandler.isLeftPressed()
+                || mc.mouseHandler.isRightPressed() || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+    }
+
     public void resetAutoSortObservation() {
-        autoSortAt = -1;
+        autoSortAt = config != null && config.autoSort ? tick + config.debounceTicks : -1;
         Minecraft mc = Minecraft.getInstance();
         observed = mc.player == null ? null : snapshot(mc.player.getInventory());
     }
@@ -126,25 +142,24 @@ public final class InventoryTools implements ClientModInitializer {
         }
 
         List<InventoryPlanner.Stack> current = snapshot(mc.player.getInventory());
-        if (observed == null) observed = current;
-        else if (!observed.equals(current)) {
+        if (observed == null) {
+            observed = current;
+            if (config.autoSort) autoSortAt = tick + config.debounceTicks;
+        } else if (!observed.equals(current)) {
             observed = current;
             if (config.autoSort) autoSortAt = tick + config.debounceTicks;
         }
 
-        if (config.autoSort && autoSortAt >= 0 && tick >= autoSortAt) {
-            if (canSort(mc, true)) {
-                autoSortAt = -1;
-                startSort(mc, "autosort", true);
-            } else {
-                // Keep the work pending while a container, screen, or cursor interaction has control.
-                autoSortAt = tick + 5;
-            }
+        if (!config.autoSort || interactionBusy(mc) || !canSort(mc, true)) return;
+        if (autoSortAt >= 0 && tick >= autoSortAt) {
+            autoSortAt = -1;
+            startSort(mc, "inventory autosort", true, false);
         }
     }
 
     private void tickJob(Minecraft mc) {
-        if (job.cancelRequested || !isExpectedMenu(mc, job, false)) {
+        if (job.cancelRequested || (job.automatic && (!config.autoSort || interactionBusy(mc)))
+                || !isExpectedMenu(mc, job, false)) {
             recoverOrFinish(mc);
             return;
         }
@@ -182,9 +197,13 @@ public final class InventoryTools implements ClientModInitializer {
     }
 
     private void startSort(Minecraft mc, String origin, boolean automatic) {
+        startSort(mc, origin, automatic, mc.player.containerMenu instanceof ChestMenu);
+    }
+
+    private void startSort(Minecraft mc, String origin, boolean automatic, boolean chest) {
         var menu = mc.player.containerMenu;
-        boolean chest = menu instanceof ChestMenu;
-        int firstSlot = chest ? 0 : InventoryPlanner.FIRST_SLOT;
+        int firstSlot = chest ? 0 : menu instanceof ChestMenu storage
+                ? storage.getRowCount() * 9 : InventoryPlanner.FIRST_SLOT;
         int slotCount = chest ? ((ChestMenu) menu).getRowCount() * 9 : InventoryPlanner.SLOT_COUNT;
         List<InventoryPlanner.Stack> start = snapshot(menu, firstSlot, slotCount);
         InventoryPlanner.Plan plan;
@@ -242,7 +261,7 @@ public final class InventoryTools implements ClientModInitializer {
         if (mc.player == null || mc.gameMode == null || mc.gameMode.isSpectator()
                 || !mc.player.containerMenu.getCarried().isEmpty()) return false;
         var screen = mc.gui.screen();
-        if (!automatic && screen instanceof ContainerScreen && mc.player.containerMenu instanceof ChestMenu) return true;
+        if (screen instanceof ContainerScreen && mc.player.containerMenu instanceof ChestMenu) return true;
         if (mc.player.containerMenu != mc.player.inventoryMenu) return false;
         return automatic ? screen == null : screen == null || screen instanceof InventoryScreen;
     }
@@ -251,7 +270,7 @@ public final class InventoryTools implements ClientModInitializer {
         if (mc.player == null || mc.gameMode == null || mc.gameMode.isSpectator()
                 || mc.player.containerMenu != current.menu) return false;
         var screen = mc.gui.screen();
-        if (current.chest) {
+        if (current.menu instanceof ChestMenu) {
             if (!(screen instanceof ContainerScreen chestScreen) || chestScreen.getMenu() != current.menu) return false;
         } else if (current.menu != mc.player.inventoryMenu ||
                 (current.automatic ? screen != null : screen != null && !(screen instanceof InventoryScreen))) return false;
@@ -261,10 +280,13 @@ public final class InventoryTools implements ClientModInitializer {
     private void finish(Minecraft mc, boolean completed) {
         boolean automatic = job != null && job.automatic;
         boolean chest = job != null && job.chest;
-        boolean hadActions = job != null && job.nextStep > 0;
+        if (mc.player != null) {
+            if (!chest) observed = snapshot(mc.player.getInventory());
+        }
+        if (!completed && automatic && config.autoSort) {
+            autoSortAt = tick + config.debounceTicks;
+        }
         job = null;
-        if (mc.player != null && !chest) observed = snapshot(mc.player.getInventory());
-        if (automatic && hadActions && config.autoSort) autoSortAt = tick + config.debounceTicks;
         if (completed && !automatic) tell(chest ? "Chest sorted and compatible stacks combined." : "Inventory sorted and compatible stacks combined.");
         else if (!automatic) tell("Sort cancelled; completed changes are kept.");
     }
