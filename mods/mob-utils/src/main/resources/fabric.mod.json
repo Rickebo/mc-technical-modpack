@@ -3,14 +3,23 @@
   "id": "mob_utils",
   "version": "${version}",
   "name": "Mob Utils",
-  "description": "Select villagers and assign enchanted-book trades with server authority.",
-  "authors": ["Rickebo"],
+  "description": "Server-side villager selection, enchanted-book trades, and creeper block protection.",
+  "authors": [
+    "Rickebo"
+  ],
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.rickebo.mobutils.MobUtils"],
-    "client": ["dev.rickebo.mobutils.MobUtilsClient"]
+    "main": [
+      "dev.rickebo.mobutils.MobUtils"
+    ],
+    "client": [
+      "dev.rickebo.mobutils.MobUtilsClient"
+    ]
   },
-  "mixins": ["mob-utils.client.mixins.json"],
+  "mixins": [
+    "mob-utils.client.mixins.json",
+    "mob-utils.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "26.3",

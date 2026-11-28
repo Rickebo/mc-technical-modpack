@@ -29,6 +29,10 @@ final class VillagerTrades {
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("mobutils")
+                .then(literal("select").requires(CommandSourceStack::isPlayer)
+                        .executes(context -> VillagerSelection.selectAimed(context.getSource().getPlayerOrException())))
+                .then(literal("clear").requires(CommandSourceStack::isPlayer)
+                        .executes(context -> VillagerSelection.select(context.getSource().getPlayerOrException(), -1)))
                 .then(literal("trade")
                         .requires(CommandSourceStack::isPlayer)
                         .then(argument("enchantment", IdentifierArgument.id())

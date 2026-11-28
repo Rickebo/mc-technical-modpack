@@ -83,7 +83,10 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                 mc.player.setYRot(0);
                 mc.player.setXRot(0);
                 mc.hitResult = null; // Selection must use the documented six-block ray, not vanilla reach.
-                if (MobUtilsClient.selectFromCrosshair() != 1) throw new AssertionError("Client could not select aimed villager");
+                var commands = mc.player.connection.getCommands().getRoot().getChild("mobutils");
+                if (commands == null || commands.getChild("select") == null || commands.getChild("clear") == null)
+                    throw new AssertionError("Server command tree omits selection commands");
+                mc.player.connection.sendCommand("mobutils select");
             });
             connection.waitForServerboundPackets();
             context.waitFor(mc -> entityUuid.get().equals(MobUtilsClient.selectedVillagerForTest()), 300);
@@ -167,6 +170,9 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                         || previous.getUses() != 2 || previous.getMaxUses() != 7)
                     throw new AssertionError("Repeating assignment duplicated or reset the trade");
             });
+            context.runOnClient(mc -> mc.player.connection.sendCommand("mobutils clear"));
+            connection.waitForServerboundPackets();
+            context.waitFor(mc -> MobUtilsClient.selectedVillagerForTest() == null, 300);
         }
     }
 }
