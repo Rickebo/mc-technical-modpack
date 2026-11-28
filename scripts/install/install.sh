@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "${BASH_SOURCE[0]}" != "bash" && -f "$(dirname "${BASH_SOURCE[0]}")/install.py" ]]; then
-  installer="$(dirname "${BASH_SOURCE[0]}")/install.py"
+installer_source="${BASH_SOURCE[0]:-}"
+if [[ -n "$installer_source" && -f "$(dirname "$installer_source")/install.py" ]]; then
+  installer="$(dirname "$installer_source")/install.py"
 else
   installer="$(mktemp)"
   trap 'rm -f "$installer"' EXIT
   curl --fail --silent --show-error --location \
-    https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/scripts/install/install.py \
+    "${MC_PACK_INSTALLER_URL:-https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/scripts/install/install.py}" \
     --output "$installer"
 fi
 

@@ -300,7 +300,7 @@ try {
     $gameUrl = [string]$gameVersion[0].url
     Get-BytesFromUrl $gameUrl $gameFile 5000000
     $gameBytes = [IO.File]::ReadAllBytes($gameFile)
-    if ((Get-Sha1 $gameBytes) -ne $gameVersion[0].sha1.ToLowerInvariant()) { throw 'The Minecraft version metadata SHA-1 does not match Mojang’s version manifest.' }
+    if ((Get-Sha1 $gameBytes) -ne $gameVersion[0].sha1.ToLowerInvariant()) { throw 'The Minecraft version metadata SHA-1 does not match the official version manifest.' }
     $gameMetadata = Convert-BytesToJson $gameBytes 'Minecraft version metadata'
     if ($gameMetadata.id -ne $manifest.minecraft) { throw 'Mojang returned version metadata for a different Minecraft version.' }
     $loaderUrl = "https://meta.fabricmc.net/v2/versions/loader/$($manifest.minecraft)/$($manifest.fabric_loader)/profile/json"
