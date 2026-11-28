@@ -122,8 +122,8 @@ final class VillagerTrades {
         if (!(villager.getTradingPlayer() instanceof ServerPlayer player)
                 || !(player.containerMenu instanceof MerchantMenu menu)) return;
         menu.setOffers(offers);
-        player.sendMerchantOffers(menu.containerId, offers, menu.getTraderXp(), menu.getTraderLevel(),
-                menu.showProgressBar(), menu.canRestock());
+        player.sendMerchantOffers(menu.containerId, offers, villager.getVillagerData().level(), villager.getVillagerXp(),
+                villager.showProgressBar(), villager.canRestock());
     }
 
     private static MerchantOffer createOffer(Holder<Enchantment> enchantment, int level, int emeraldCost) {

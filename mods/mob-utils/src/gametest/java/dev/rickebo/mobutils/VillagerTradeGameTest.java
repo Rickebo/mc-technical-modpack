@@ -25,7 +25,9 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
-import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.network.chat.Component;
 
 /** End-to-end client selection and permission-checked offers against a dedicated test server. */
 public final class VillagerTradeGameTest implements FabricClientGameTest {
@@ -91,6 +93,9 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                     throw new AssertionError("Selected villager did not receive a local-only glowing outline");
             });
 
+            context.runOnClient(mc -> mc.gui.toastManager().clear());
+            context.waitTicks(2);
+            context.takeScreenshot("mob-utils-selected-villager");
             AtomicInteger deniedResult = new AtomicInteger(-1);
             server.runOnServer(game -> {
                 var source = connection.getServerPlayer().createCommandSourceStack().withPermission(PermissionSet.NO_PERMISSIONS);
@@ -104,6 +109,16 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                     throw new AssertionError("A non-operator changed villager offers");
             });
 
+            server.runOnServer(game -> {
+                var player = connection.getServerPlayer();
+                var villager = (Villager) player.level().getEntity(entityId.get());
+                villager.setVillagerData(villager.getVillagerData().withLevel(3));
+                villager.setVillagerXp(137);
+                villager.setTradingPlayer(player);
+                villager.openTradingScreen(player, Component.literal("Selected villager"), 3);
+            });
+            connection.waitForClientboundPackets();
+            context.waitForScreen(MerchantScreen.class);
             AtomicReference<MerchantOffer> assignedOffer = new AtomicReference<>();
             server.runOnServer(game -> {
                 var source = connection.getServerPlayer().createCommandSourceStack().withPermission(PermissionSet.ALL_PERMISSIONS);
@@ -114,6 +129,8 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                 }
                 Villager villager = (Villager) connection.getServerPlayer().level().getEntity(entityId.get());
                 MerchantOffers offers = villager.getOffers();
+                if (villager.getVillagerData().level() != 3 || villager.getVillagerXp() != 137)
+                    throw new AssertionError("Assignment changed villager level/XP");
                 if (offers.size() != 2 || offers.get(0) != unrelatedOffer.get())
                     throw new AssertionError("The unrelated offer was changed or duplicated");
                 MerchantOffer assigned = offers.get(1);
@@ -128,6 +145,15 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                     throw new AssertionError("Feather Falling IV trade did not preserve the target offer state");
                 assignedOffer.set(assigned);
             });
+            connection.waitForClientboundPackets();
+            context.runOnClient(mc -> {
+                var menu = (MerchantMenu) mc.player.containerMenu;
+                if (menu.getTraderLevel() != 3 || menu.getTraderXp() != 137)
+                    throw new AssertionError("Trade refresh changed displayed level/XP: " + menu.getTraderLevel() + "/" + menu.getTraderXp());
+            });
+            context.runOnClient(mc -> mc.gui.toastManager().clear());
+            context.waitTicks(2);
+            context.takeScreenshot("mob-utils-assigned-trade");
             server.runOnServer(game -> {
                 MerchantOffer previous = assignedOffer.get();
                 previous.increaseUses();
