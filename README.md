@@ -19,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/s
 **Windows — vanilla Minecraft Launcher (PowerShell)**
 
 ```powershell
-& { Invoke-RestMethod https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/scripts/install/install.ps1 | Invoke-Expression }
+& { Invoke-RestMethod -ErrorAction Stop https://raw.githubusercontent.com/Rickebo/mc-technical-modpack/main/scripts/install/install.ps1 | Invoke-Expression -ErrorAction Stop }
 ```
 
 See [installer options and behavior](docs/install.md) for custom launcher paths,

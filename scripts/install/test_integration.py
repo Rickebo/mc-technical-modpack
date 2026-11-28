@@ -99,10 +99,17 @@ def run_installer(environment, expected_success):
     env.update(environment)
     env["MC_PACK_INSTALL_TEST"] = "1"
     if os.name == "nt":
-        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(INSTALLER / "install.ps1")]
+        script = str(INSTALLER / "install.ps1").replace("'", "''")
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                   "& { Get-Content -Raw -Encoding UTF8 -ErrorAction Stop -LiteralPath '" + script + "' | Invoke-Expression -ErrorAction Stop }"]
+        result = subprocess.run(command, input="\n", text=True, capture_output=True, env=env, timeout=300)
     else:
-        command = ["bash", str(INSTALLER / "install.sh")]
-    result = subprocess.run(command, input="\n", text=True, capture_output=True, env=env, timeout=300)
+        # Same stdin execution as curl|bash, with candidate bootstrap code served locally.
+        with Server(INSTALLER) as bootstrap:
+            env["MC_PACK_INSTALLER_URL"] = bootstrap + "/install.py"
+            command = ["bash"]
+            result = subprocess.run(command, input=(INSTALLER / "install.sh").read_text(),
+                                    text=True, capture_output=True, env=env, timeout=300)
     if expected_success and result.returncode != 0:
         raise AssertionError(f"Installer failed ({result.returncode}):\n{result.stdout}\n{result.stderr}")
     if not expected_success and result.returncode == 0:
