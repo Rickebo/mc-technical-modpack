@@ -20,32 +20,39 @@ final class VillagerSelection {
     private VillagerSelection() {}
 
     static void registerNetworking() {
-        ServerPlayNetworking.registerGlobalReceiver(MobUtils.SELECT_TYPE, (payload, context) -> context.server().execute(() -> {
-            ServerPlayer player = context.player();
-            if (payload.entityId() == -1) {
-                clear(player.getUUID());
-                MobUtils.respond(player, -1);
-                player.sendSystemMessage(Component.literal("Villager selection cleared."));
-                return;
-            }
+        // Keep the original payload for compatibility with previously released clients.
+        ServerPlayNetworking.registerGlobalReceiver(MobUtils.SELECT_TYPE, (payload, context) ->
+                context.server().execute(() -> select(context.player(), payload.entityId())));
+    }
 
-            Entity target = player.level().getEntity(payload.entityId());
-            HitResult aimed = ProjectileUtil.getHitResultOnViewVector(player, Entity::isPickable, MAX_DISTANCE);
-            if (!(target instanceof Villager villager)
-                    || villager.isRemoved()
-                    || villager.distanceToSqr(player) > MAX_DISTANCE * MAX_DISTANCE
-                    || !(aimed instanceof EntityHitResult entityHit)
-                    || entityHit.getEntity() != villager) {
-                clear(player.getUUID());
-                MobUtils.respond(player, -1);
-                player.sendSystemMessage(Component.literal("Select a villager within 6 blocks using /mobutils select."));
-                return;
-            }
+    static int selectAimed(ServerPlayer player) {
+        HitResult aimed = ProjectileUtil.getHitResultOnViewVector(player, Entity::isPickable, MAX_DISTANCE);
+        return select(player, aimed instanceof EntityHitResult hit ? hit.getEntity().getId() : -2);
+    }
 
-            SELECTED.put(player.getUUID(), villager.getUUID());
-            MobUtils.respond(player, villager.getId());
-            player.sendSystemMessage(Component.literal("Selected villager " + villager.getName().getString() + "."));
-        }));
+    static int select(ServerPlayer player, int entityId) {
+        if (entityId == -1) {
+            clear(player.getUUID());
+            MobUtils.respond(player, -1);
+            player.sendSystemMessage(Component.literal("Villager selection cleared."));
+            return 1;
+        }
+        Entity target = player.level().getEntity(entityId);
+        HitResult aimed = ProjectileUtil.getHitResultOnViewVector(player, Entity::isPickable, MAX_DISTANCE);
+        if (!(target instanceof Villager villager)
+                || villager.isRemoved()
+                || villager.distanceToSqr(player) > MAX_DISTANCE * MAX_DISTANCE
+                || !(aimed instanceof EntityHitResult hit)
+                || hit.getEntity() != villager) {
+            clear(player.getUUID());
+            MobUtils.respond(player, -1);
+            player.sendSystemMessage(Component.literal("Aim at a villager within 6 blocks, then run /mobutils select."));
+            return 0;
+        }
+        SELECTED.put(player.getUUID(), villager.getUUID());
+        MobUtils.respond(player, villager.getId());
+        player.sendSystemMessage(Component.literal("Selected villager " + villager.getName().getString() + "."));
+        return 1;
     }
 
     static UUID get(UUID player) {

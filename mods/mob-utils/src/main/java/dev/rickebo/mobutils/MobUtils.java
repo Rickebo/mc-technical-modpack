@@ -1,6 +1,9 @@
 package dev.rickebo.mobutils;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRuleCategory;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -14,6 +17,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class MobUtils implements ModInitializer {
+    public static final GameRule<Boolean> CREEPER_BLOCK_DAMAGE = GameRuleBuilder.forBoolean(true)
+            .category(GameRuleCategory.MOBS)
+            .buildAndRegister(Identifier.fromNamespaceAndPath("mobutils", "creeper_block_damage"));
     public static final Identifier SELECT_ID = Identifier.fromNamespaceAndPath("mob_utils", "select_villager");
     public static final Identifier SELECTED_ID = Identifier.fromNamespaceAndPath("mob_utils", "selected_villager");
     public static final CustomPacketPayload.Type<SelectVillagerPayload> SELECT_TYPE = new CustomPacketPayload.Type<>(SELECT_ID);
@@ -42,6 +48,8 @@ public final class MobUtils implements ModInitializer {
     }
 
     static void respond(ServerPlayer player, int selectedEntityId) {
-        ServerPlayNetworking.send(player, new SelectionResultPayload(selectedEntityId));
+        if (ServerPlayNetworking.canSend(player, RESULT_TYPE)) {
+            ServerPlayNetworking.send(player, new SelectionResultPayload(selectedEntityId));
+        }
     }
 }

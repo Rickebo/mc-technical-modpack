@@ -1,0 +1,4 @@
+{
+  "gamerule.mobutils.creeper_block_damage": "Creeper block damage",
+  "gamerule.mobutils.creeper_block_damage.description": "Allow normal and charged creepers to damage blocks. Entity damage and knockback remain enabled."
+}

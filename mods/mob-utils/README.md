@@ -1,6 +1,6 @@
 # Mob Utils
 
-Mob Utils is a Fabric client and server mod for selecting villagers and assigning enchanted-book trades. It currently supports Minecraft 26.3 and Fabric API 0.166.2.
+Mob Utils is a Fabric client and server mod for selecting villagers, assigning enchanted-book trades, and controlling creeper block damage. It currently supports Minecraft 26.3 and Fabric API 0.166.2.
 
 ## Install
 
@@ -43,3 +43,25 @@ The client game test connects to a test server and checks selection, a personal
 outline, operator permission enforcement, Feather Falling IV stored book data,
 and preservation of other offers and restock state. The server smoke test runs
 a separate headless SERVER JVM and stops it after successful startup.
+
+## Creeper block protection
+
+The server owns all `/mobutils` commands, including `select` and `clear`, so
+command validation and completion work normally. The client mod adds the
+personal selection outline. Older clients using selection payloads remain supported.
+
+Operators can protect blocks from normal and charged creepers with:
+
+```text
+/gamerule mobutils:creeper_block_damage false
+```
+
+The rule is saved with the world. It defaults to `true` (vanilla block damage);
+set it back to `true` to restore normal behavior. Explosions still hurt players
+and other entities. TNT and other explosions, and other mobs' block interactions,
+keep their vanilla behavior.
+
+The regression tests submit selection, clear and trade commands through the
+client's normal command path. Explosion tests detonate actual normal and charged
+creepers, separately checking block preservation and player damage, then verify
+that enabling block damage and a TNT explosion still destroy blocks.

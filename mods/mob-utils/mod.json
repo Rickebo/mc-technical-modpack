@@ -1,5 +1,5 @@
 {
-  "version": "0.1.1",
+  "version": "0.2.0",
   "include_in_pack": true,
   "build": ["./gradlew", "clean", "build", "-Pmod_version={version}", "--console=plain"],
   "artifact": "build/libs/mob-utils-*.jar"

@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.rickebo.mobutils.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "CreeperExplosionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
