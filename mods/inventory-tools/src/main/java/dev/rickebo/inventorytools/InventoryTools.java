@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -64,7 +66,7 @@ public final class InventoryTools implements ClientModInitializer {
             return;
         }
         if (!canSort(mc, false)) {
-            tell("Sort needs the player inventory open or no screen, an empty cursor, and no container menu.");
+            tell("Sort needs your inventory or a chest, with an empty cursor.");
             return;
         }
         startSort(mc, origin, false);
@@ -85,7 +87,12 @@ public final class InventoryTools implements ClientModInitializer {
             tell("Sort is available in your player inventory only.");
             return;
         }
-        startSort(mc, "inventory button", false);
+        requestManualSort("inventory button");
+    }
+
+    public void sortFromChestScreen() {
+        if (Minecraft.getInstance().gui.screen() instanceof ContainerScreen)
+            requestManualSort("chest button");
     }
 
     public boolean shouldBlockContainerInput() {
@@ -147,7 +154,7 @@ public final class InventoryTools implements ClientModInitializer {
         int clicks = 0;
         while (job != null && job.nextStep < job.plan.steps().size()) {
             var step = job.plan.steps().get(job.nextStep);
-            var now = snapshot(mc.player.getInventory());
+            var now = snapshot(job.menu, job.firstSlot, job.slotCount);
             var carried = toPlanStack(mc.player.containerMenu.getCarried());
             if (!now.equals(step.before()) || !java.util.Objects.equals(carried, step.carriedBefore())) {
                 recoverOrFinish(mc);
@@ -157,7 +164,7 @@ public final class InventoryTools implements ClientModInitializer {
             job.ownsCursor = true;
             mc.gameMode.handleContainerInput(job.menu.containerId, step.click().inventorySlot(),
                     step.click().button(), ContainerInput.PICKUP, mc.player);
-            var after = snapshot(mc.player.getInventory());
+            var after = snapshot(job.menu, job.firstSlot, job.slotCount);
             var cursorAfter = toPlanStack(job.menu.getCarried());
             if (!after.equals(step.after()) || !java.util.Objects.equals(cursorAfter, step.carriedAfter())) {
                 recoverOrFinish(mc);
@@ -175,123 +182,103 @@ public final class InventoryTools implements ClientModInitializer {
     }
 
     private void startSort(Minecraft mc, String origin, boolean automatic) {
-        List<InventoryPlanner.Stack> start = snapshot(mc.player.getInventory());
+        var menu = mc.player.containerMenu;
+        boolean chest = menu instanceof ChestMenu;
+        int firstSlot = chest ? 0 : InventoryPlanner.FIRST_SLOT;
+        int slotCount = chest ? ((ChestMenu) menu).getRowCount() * 9 : InventoryPlanner.SLOT_COUNT;
+        List<InventoryPlanner.Stack> start = snapshot(menu, firstSlot, slotCount);
         InventoryPlanner.Plan plan;
         try {
-            plan = InventoryPlanner.create(start);
+            plan = InventoryPlanner.create(start, firstSlot);
         } catch (RuntimeException e) {
             LoggerFactory.getLogger("inventory-tools").error("Could not plan a safe inventory sort", e);
             if (!automatic) tell("Sort could not be planned safely; your inventory was left unchanged.");
             return;
         }
         if (plan.steps().isEmpty()) {
-            if (!automatic) tell("Your main inventory is already sorted and consolidated.");
+            if (!automatic) tell("Storage is already sorted and consolidated.");
             return;
         }
-        job = new Job(mc.player.inventoryMenu, plan, origin, automatic);
+        job = new Job(menu, firstSlot, slotCount, chest, plan, origin, automatic);
         LoggerFactory.getLogger("inventory-tools").debug("Starting {} sort with {} clicks", origin, plan.steps().size());
-        if (!automatic) tell("Sorting your main inventory…");
+        if (!automatic) tell(chest ? "Sorting chest…" : "Sorting your main inventory…");
     }
 
     private void recoverOrFinish(Minecraft mc) {
         if (job == null || mc.player == null) return;
-        AbstractContainerMenu menu = mc.player.containerMenu;
-        InventoryPlanner.Stack carried = toPlanStack(menu.getCarried());
-        if (carried == null || !job.ownsCursor) {
+        var menu = mc.player.containerMenu;
+        if (menu != job.menu || !job.ownsCursor || menu.getCarried().isEmpty()) {
             finish(mc, false);
             return;
         }
-        Inventory inv = mc.player.getInventory();
-        var preferred = new ArrayList<Integer>();
-        if (job.recoverySource >= InventoryPlanner.FIRST_SLOT && job.recoverySource <= InventoryPlanner.LAST_SLOT)
-            preferred.add(job.recoverySource);
-        for (int slot = InventoryPlanner.FIRST_SLOT; slot <= InventoryPlanner.LAST_SLOT; slot++)
-            if (!preferred.contains(slot)) preferred.add(slot);
-        for (int inventorySlot : preferred) {
-            var found = menu.findSlot(inv, inventorySlot);
-            if (found.isEmpty()) continue;
-            int menuSlot = found.getAsInt();
-            var target = menu.slots.get(menuSlot);
-            ItemStack existing = target.getItem();
-            if (!target.mayPlace(menu.getCarried())) continue;
-            if (!existing.isEmpty() && (!ItemStack.isSameItemSameComponents(existing, menu.getCarried())
-                    || existing.getCount() >= Math.min(existing.getMaxStackSize(), target.getMaxStackSize(menu.getCarried())))) continue;
-            int slotLimit = Math.min(menu.getCarried().getMaxStackSize(), target.getMaxStackSize(menu.getCarried()));
-            int moved = Math.min(carried.count(), slotLimit - existing.getCount());
-            InventoryPlanner.Stack existingValue = toPlanStack(existing);
-            InventoryPlanner.Stack expectedSlot = existingValue == null ? carried.withCount(moved)
-                    : existingValue.withCount(existing.getCount() + moved);
-            InventoryPlanner.Stack expectedCursor = moved == carried.count() ? null
-                    : carried.withCount(carried.count() - moved);
-            job.recovery = new Recovery(menu, inventorySlot, menuSlot, expectedSlot, expectedCursor, tick);
-            job.ownsCursor = true;
-            mc.gameMode.handleContainerInput(menu.containerId, menuSlot, 0, ContainerInput.PICKUP, mc.player);
-            acknowledgeRecovery(mc);
-            if (job != null && job.recovery != null) {
-                // A modified click implementation did not match vanilla prediction.
-                // Leave the authoritative cursor accessible rather than blocking input.
-                job.ownsCursor = false;
+        // Recover only into the same region, never across the chest/player boundary.
+        var slots = new ArrayList<Integer>();
+        if (job.recoverySource >= job.firstSlot && job.recoverySource < job.firstSlot + job.slotCount)
+            slots.add(job.recoverySource);
+        for (int slot = job.firstSlot; slot < job.firstSlot + job.slotCount; slot++)
+            if (!slots.contains(slot)) slots.add(slot);
+        for (int slot : slots) {
+            var target = menu.slots.get(slot);
+            var carried = menu.getCarried();
+            var existing = target.getItem();
+            if (!target.mayPlace(carried)) continue;
+            int limit = Math.min(carried.getMaxStackSize(), target.getMaxStackSize(carried));
+            if (!existing.isEmpty() && (!ItemStack.isSameItemSameComponents(existing, carried)
+                    || existing.getCount() >= limit)) continue;
+            int before = carried.getCount();
+            mc.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.PICKUP, mc.player);
+            if (menu.getCarried().isEmpty()) {
                 finish(mc, false);
+                return;
             }
-            return;
+            if (menu.getCarried().getCount() >= before) break;
         }
         job.ownsCursor = false;
         finish(mc, false);
         tell("Sort stopped; place the remaining cursor stack manually.");
     }
 
-    private void acknowledgeRecovery(Minecraft mc) {
-        if (job == null || job.recovery == null || mc.player == null) return;
-        Recovery recovery = job.recovery;
-        if (mc.player.containerMenu != recovery.menu) {
-            job.recovery = null;
-            job.cancelRequested = true;
-            recoverOrFinish(mc);
-            return;
-        }
-        InventoryPlanner.Stack actualSlot = toPlanStack(mc.player.getInventory().getItem(recovery.inventorySlot));
-        InventoryPlanner.Stack actualCursor = toPlanStack(recovery.menu.getCarried());
-        if (java.util.Objects.equals(actualSlot, recovery.expectedSlot)
-                && java.util.Objects.equals(actualCursor, recovery.expectedCursor)) {
-            job.recoverySource = recovery.inventorySlot;
-            job.recovery = null;
-            job.ownsCursor = actualCursor != null;
-            if (actualCursor == null) finish(mc, false);
-            else recoverOrFinish(mc);
-        }
-    }
-
     private boolean canSort(Minecraft mc, boolean automatic) {
         if (mc.player == null || mc.gameMode == null || mc.gameMode.isSpectator()
-                || mc.player.containerMenu != mc.player.inventoryMenu) return false;
-        if (!mc.player.containerMenu.getCarried().isEmpty()) return false;
+                || !mc.player.containerMenu.getCarried().isEmpty()) return false;
         var screen = mc.gui.screen();
+        if (!automatic && screen instanceof ContainerScreen && mc.player.containerMenu instanceof ChestMenu) return true;
+        if (mc.player.containerMenu != mc.player.inventoryMenu) return false;
         return automatic ? screen == null : screen == null || screen instanceof InventoryScreen;
     }
 
     private boolean isExpectedMenu(Minecraft mc, Job current, boolean allowCursor) {
-        if (mc.player == null || mc.gameMode == null) return false;
-        if (current.menu != mc.player.inventoryMenu || mc.player.containerMenu != current.menu) return false;
+        if (mc.player == null || mc.gameMode == null || mc.gameMode.isSpectator()
+                || mc.player.containerMenu != current.menu) return false;
         var screen = mc.gui.screen();
-        if (current.automatic ? screen != null : screen != null && !(screen instanceof InventoryScreen)) return false;
-        return allowCursor || mc.player.containerMenu.getCarried().isEmpty()
-                || current.ownsCursor;
+        if (current.chest) {
+            if (!(screen instanceof ContainerScreen chestScreen) || chestScreen.getMenu() != current.menu) return false;
+        } else if (current.menu != mc.player.inventoryMenu ||
+                (current.automatic ? screen != null : screen != null && !(screen instanceof InventoryScreen))) return false;
+        return allowCursor || current.menu.getCarried().isEmpty() || current.ownsCursor;
     }
 
     private void finish(Minecraft mc, boolean completed) {
         boolean automatic = job != null && job.automatic;
+        boolean chest = job != null && job.chest;
         boolean hadActions = job != null && job.nextStep > 0;
         job = null;
-        if (mc.player != null) observed = snapshot(mc.player.getInventory());
+        if (mc.player != null && !chest) observed = snapshot(mc.player.getInventory());
         if (automatic && hadActions && config.autoSort) autoSortAt = tick + config.debounceTicks;
-        if (completed && !automatic) tell("Inventory sorted and compatible stacks combined.");
-        else if (!automatic) tell("Inventory sort cancelled; completed changes are kept.");
+        if (completed && !automatic) tell(chest ? "Chest sorted and compatible stacks combined." : "Inventory sorted and compatible stacks combined.");
+        else if (!automatic) tell("Sort cancelled; completed changes are kept.");
     }
 
     private static List<InventoryPlanner.Stack> snapshot(Inventory inventory) {
         var values = new ArrayList<InventoryPlanner.Stack>(InventoryPlanner.SLOT_COUNT);
         for (int slot = InventoryPlanner.FIRST_SLOT; slot <= InventoryPlanner.LAST_SLOT; slot++)
             values.add(toPlanStack(inventory.getItem(slot)));
+        return values;
+    }
+
+    private static List<InventoryPlanner.Stack> snapshot(AbstractContainerMenu menu, int first, int count) {
+        var values = new ArrayList<InventoryPlanner.Stack>(count);
+        for (int slot = first; slot < first + count; slot++) values.add(toPlanStack(menu.slots.get(slot).getItem()));
         return values;
     }
 
@@ -307,23 +294,24 @@ public final class InventoryTools implements ClientModInitializer {
         if (mc.player != null) mc.player.sendOverlayMessage(Component.literal(message));
     }
 
-    private record Recovery(AbstractContainerMenu menu, int inventorySlot, int menuSlot,
-                            InventoryPlanner.Stack expectedSlot, InventoryPlanner.Stack expectedCursor,
-                            long sentTick) { }
-
     private static final class Job {
         final AbstractContainerMenu menu;
+        final int firstSlot;
+        final int slotCount;
+        final boolean chest;
         final InventoryPlanner.Plan plan;
         final String origin;
         final boolean automatic;
         int nextStep;
         int recoverySource = -1;
-        Recovery recovery;
         boolean ownsCursor;
         boolean cancelRequested;
 
-        Job(AbstractContainerMenu menu, InventoryPlanner.Plan plan, String origin, boolean automatic) {
+        Job(AbstractContainerMenu menu, int firstSlot, int slotCount, boolean chest, InventoryPlanner.Plan plan, String origin, boolean automatic) {
             this.menu = menu;
+            this.firstSlot = firstSlot;
+            this.slotCount = slotCount;
+            this.chest = chest;
             this.plan = plan;
             this.origin = origin;
             this.automatic = automatic;

@@ -9,10 +9,18 @@ Open your player inventory and use the small **Sort** button, press **Y**, or ru
 change before acting. `/inventorytools autosort 1` enables it and `... 0`
 disables it.
 
-Sorting and consolidation operate only on player storage slots 9 through 35.
+Open a single or double chest and click the small **Sort** button at the top
+right of its window to sort and combine the chest's contents. Chest sorting is
+manual and never transfers items to or from your inventory. The button also
+works with the standard chest-style menus used by ender chests and barrels.
+Closing the chest or receiving a server correction cancels remaining work.
+Specialized menus such as furnaces and shulker boxes do not get a chest-sort
+button.
+
+Player-inventory sorting and consolidation operate only on storage slots 9 through 35.
 They sort stacks by item and components and combine compatible stacks up to
 their actual stack limits. The hotbar order, armor, offhand, crafting grid,
-crafting result, and all container slots remain untouched. Autosort pauses while
+and crafting result remain untouched. Autosort pauses while
 any screen/container is open or the cursor carries an item, then resumes after
 the inventory is safe to use.
 
@@ -29,11 +37,15 @@ Settings are saved in `config/inventory-tools.json`.
 
 ```sh
 ./gradlew test build
-xvfb-run -a ./gradlew runClientGameTest
+SDL_VIDEODRIVER=x11 xvfb-run -a ./gradlew runClientGameTest
 ```
 
 The client game test uses a dedicated test server and checks actual vanilla
 inventory click packets and authoritative server inventory, sorting, stack
 limits, component distinctions, hotbar preservation, autosort debounce,
 container deferral, cancellation between click groups, and the player
-inventory button. It does not modify a user's Minecraft instance or world.
+inventory button. Chest tests use real single/double chest menus against a
+dedicated server, including completely full chests, component-safe consolidation,
+an occupied cursor, and closing mid-sort. They verify exact server-side item
+totals and an unchanged player inventory. Tests do not modify a user's Minecraft
+instance or world.

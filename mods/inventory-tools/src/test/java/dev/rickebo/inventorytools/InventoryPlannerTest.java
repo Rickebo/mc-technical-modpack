@@ -56,6 +56,29 @@ class InventoryPlannerTest {
         assertTrue(InventoryPlanner.create(input).steps().isEmpty());
     }
 
+    @Test void chestPlansConserveStacksAndStayInsideSingleOrDoubleChest() {
+        for (int size : new int[]{27, 54}) {
+            var input = new ArrayList<InventoryPlanner.Stack>(java.util.Collections.nCopies(size, null));
+            input.set(0, stack("minecraft:cobblestone", "", 20, 64));
+            input.set(size - 1, stack("minecraft:cobblestone", "", 50, 64));
+            input.set(size - 2, stack("minecraft:andesite", "", 3, 64));
+            var plan = InventoryPlanner.create(input, 0);
+            assertConserved(input, plan);
+            assertEquals("minecraft:andesite", plan.result().getFirst().sortKey());
+            assertEquals(64, plan.result().get(1).count());
+            assertEquals(6, plan.result().get(2).count());
+            assertTrue(plan.steps().stream().allMatch(step -> step.click().inventorySlot() >= 0
+                    && step.click().inventorySlot() < size));
+            int group = 0;
+            for (var step : plan.steps()) {
+                assertTrue(++group <= 3, "Each operation must leave the cursor empty within three clicks");
+                if (step.carriedAfter() == null) group = 0;
+            }
+            assertEquals(0, group);
+            assertTrue(InventoryPlanner.create(plan.result(), 0).steps().isEmpty());
+        }
+    }
+
     private static InventoryPlanner.Stack stack(String id, String components, int count, int max) {
         return new InventoryPlanner.Stack(id, components, id, count, max);
     }
