@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.phys.EntityHitResult;
@@ -45,7 +46,10 @@ public final class MobUtilsClient implements ClientModInitializer {
                                     }
                                     String enchantment = context.getArgument("enchantment", Identifier.class).toString();
                                     int level = IntegerArgumentType.getInteger(context, "level");
-                                    mc.player.connection.sendCommand("mobutils trade " + enchantment + " " + level);
+                                    // These arguments need no chat signatures. Bypass sendCommand: Fabric
+                                    // intercepts it and would execute this client command recursively.
+                                    mc.player.connection.send(new ServerboundChatCommandPacket(
+                                            "mobutils trade " + enchantment + " " + level));
                                     return 1;
                                 }))))));
     }
