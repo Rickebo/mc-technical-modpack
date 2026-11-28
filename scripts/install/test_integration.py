@@ -155,6 +155,19 @@ def check_platform(os_name, archive, asset_name, manifest, expected_hashes, mana
 
         old_name = "old-managed-version.jar"
         old_jar = io.BytesIO()
+        collision_path = mods_dir / sorted(expected_hashes)[0]
+        original_jar = collision_path.read_bytes()
+        conflicting = io.BytesIO()
+        with zipfile.ZipFile(conflicting, "w") as jar:
+            jar.writestr("fabric.mod.json", json.dumps({"id": "unrelated_collision", "version": "1.0.0"}))
+        collision_path.write_bytes(conflicting.getvalue())
+        before_collision = {p.name: hashlib.sha512(p.read_bytes()).hexdigest() for p in mods_dir.glob("*.jar")}
+        env["MC_PACK_INSTALL_SELECTION"] = "1"
+        failure = run_installer(env, False)
+        assert "conflict" in (failure.stdout + failure.stderr).lower(), failure.stdout + failure.stderr
+        assert before_collision == {p.name: hashlib.sha512(p.read_bytes()).hexdigest() for p in mods_dir.glob("*.jar")}
+        collision_path.write_bytes(original_jar)
+
         old_id = sorted(managed_ids)[0]
         with zipfile.ZipFile(old_jar, "w") as jar:
             jar.writestr("fabric.mod.json", json.dumps({"id": old_id, "version": "0.0.1"}))

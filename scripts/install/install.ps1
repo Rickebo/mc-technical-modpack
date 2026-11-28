@@ -246,7 +246,11 @@ function Install-Mods($ModFiles, $Overrides, [string] $GameDir) {
             }
             catch { }
         }
-        foreach ($filename in $ModFiles.Keys) { [IO.File]::WriteAllBytes((Join-Path $stage $filename), $ModFiles[$filename]) }
+        foreach ($filename in $ModFiles.Keys) {
+            $destination = Join-Path $stage $filename
+            if (Test-Path -LiteralPath $destination) { throw "Pack jar filename conflicts with an unrelated file: $filename" }
+            [IO.File]::WriteAllBytes($destination, $ModFiles[$filename])
+        }
         if (Test-Path -LiteralPath $modsDir) { Move-Item -LiteralPath $modsDir -Destination $backup }
         try { Move-Item -LiteralPath $stage -Destination $modsDir }
         catch { if ((Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $modsDir)) { Move-Item -LiteralPath $backup -Destination $modsDir }; throw }
@@ -263,7 +267,7 @@ function Install-Mods($ModFiles, $Overrides, [string] $GameDir) {
         $parent = [IO.Path]::GetDirectoryName($target)
         $cursor = $parent
         while ($cursor -and $cursor.StartsWith($GameDir, [StringComparison]::OrdinalIgnoreCase)) {
-            if (Test-Path -LiteralPath $cursor -PathType Container -and ((Get-Item -Force -LiteralPath $cursor).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Refusing to write through a reparse point: $cursor" }
+            if ((Test-Path -LiteralPath $cursor -PathType Container) -and ((Get-Item -Force -LiteralPath $cursor).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Refusing to write through a reparse point: $cursor" }
             $cursor = [IO.Path]::GetDirectoryName($cursor)
         }
         [void][IO.Directory]::CreateDirectory($parent)

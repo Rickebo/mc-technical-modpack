@@ -309,6 +309,8 @@ def install_mods(mods: dict[str, bytes], overrides: dict[str, bytes], game_dir: 
             if item.is_file() and item.suffix.lower() == ".jar" and mod_id_from_file(item) in managed:
                 item.unlink()
         for name, data in mods.items():
+            if (stage / name).exists():
+                raise ValueError(f"Pack jar filename conflicts with an unrelated file: {name}")
             (stage / name).write_bytes(data)
         if mods_dir.exists():
             mods_dir.rename(backup)
@@ -349,7 +351,7 @@ def main() -> int:
         game_dir = install_target / "minecraft"
         if is_new:
             (install_target / "instance.cfg").write_text(
-                f"name=MC Technical Modpack\nInstanceType=OneSix\niconKey=default\n",
+                f"[General]\nname=MC Technical Modpack\nInstanceType=OneSix\niconKey=default\n",
                 encoding="utf-8",
             )
             profile = {
