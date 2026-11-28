@@ -30,7 +30,7 @@ class PipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             pack = root / "pack.zip"
-            ids = ("fabric-api", "malilib", "auto_tool_switch", "inventory_tools", "fixture")
+            ids = ("fabric-api", "malilib", "auto_tool_switch", "inventory_tools", "mob_utils", "fixture")
             with zipfile.ZipFile(pack, "w") as archive:
                 for mod_id in ids:
                     jar = io.BytesIO()
@@ -40,7 +40,10 @@ class PipelineTests(unittest.TestCase):
             for own, other in (("auto_tool_switch", "inventory_tools"), ("inventory_tools", "auto_tool_switch")):
                 output = root / "runtime"
                 prepare(pack, output, own)
-                self.assertEqual({p.name for p in output.glob("*.jar")}, {f"{other}.jar", "fixture.jar"})
+                self.assertEqual({p.name for p in output.glob("*.jar")}, {f"{other}.jar", "mob_utils.jar", "fixture.jar"})
+            prepare(pack, output, "mob_utils", provided_mod_ids=("fabric-api",))
+            self.assertEqual({p.name for p in output.glob("*.jar")},
+                             {"auto_tool_switch.jar", "inventory_tools.jar", "malilib.jar", "fixture.jar"})
 
     def test_rejects_tampered_or_invalid_jars(self):
         data = jar_bytes()
