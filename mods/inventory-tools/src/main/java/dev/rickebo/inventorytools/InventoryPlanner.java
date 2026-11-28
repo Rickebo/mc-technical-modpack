@@ -6,7 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-/** Builds a deterministic, click-only plan for the 27 main-storage slots. */
+/** Builds a deterministic, click-only plan for a bounded inventory region. */
 public final class InventoryPlanner {
     public static final int FIRST_SLOT = 9;
     public static final int LAST_SLOT = 35;
@@ -56,44 +56,50 @@ public final class InventoryPlanner {
 
     public static Plan create(List<Stack> source) {
         if (source.size() != SLOT_COUNT) throw new IllegalArgumentException("Expected 27 storage slots");
+        return create(source, FIRST_SLOT);
+    }
+
+    public static Plan create(List<Stack> source, int firstSlot) {
+        if (source.isEmpty() || source.size() > 54 || firstSlot < 0)
+            throw new IllegalArgumentException("Expected a bounded storage region");
         var slots = new ArrayList<>(source);
         var steps = new ArrayList<Step>();
         var carried = new Stack[] { null };
 
         // Merge matching stacks first. Every intermediate cursor state is explicit and can be
-        // checked against a server update before the next vanilla click is issued.
-        for (int sourceIndex = 0; sourceIndex < SLOT_COUNT; sourceIndex++) {
-            for (int targetIndex = 0; targetIndex < SLOT_COUNT; targetIndex++) {
+        // checked against vanilla prediction before the next click is issued.
+        for (int sourceIndex = 0; sourceIndex < source.size(); sourceIndex++) {
+            for (int targetIndex = 0; targetIndex < source.size(); targetIndex++) {
                 // Move later stacks toward earlier storage slots only. A one-way merge order
                 // keeps plans idempotent after the output has been sorted.
                 if (targetIndex >= sourceIndex) continue;
                 Stack from = slots.get(sourceIndex);
                 Stack into = slots.get(targetIndex);
                 if (from == null || into == null || !from.sameKind(into) || into.count() >= into.maxCount()) continue;
-                apply(slots, steps, carried, sourceIndex, 0);
-                apply(slots, steps, carried, targetIndex, 0);
-                if (steps.getLast().carriedAfter() != null) apply(slots, steps, carried, sourceIndex, 0);
+                apply(slots, steps, carried, sourceIndex, 0, firstSlot);
+                apply(slots, steps, carried, targetIndex, 0, firstSlot);
+                if (steps.getLast().carriedAfter() != null) apply(slots, steps, carried, sourceIndex, 0, firstSlot);
             }
         }
 
         var target = new ArrayList<>(slots);
         target.sort(Comparator.nullsLast(SORT_ORDER));
-        for (int index = 0; index < SLOT_COUNT; index++) {
+        for (int index = 0; index < source.size(); index++) {
             Stack wanted = target.get(index);
             if (Objects.equals(slots.get(index), wanted)) continue;
             int sourceIndex = index + 1;
-            while (sourceIndex < SLOT_COUNT && !Objects.equals(slots.get(sourceIndex), wanted)) sourceIndex++;
-            if (sourceIndex == SLOT_COUNT) throw new IllegalStateException("Sort target is not a permutation");
+            while (sourceIndex < source.size() && !Objects.equals(slots.get(sourceIndex), wanted)) sourceIndex++;
+            if (sourceIndex == source.size()) throw new IllegalStateException("Sort target is not a permutation");
             // A vanilla pickup swap uses three clicks and never drops or recreates a stack.
-            apply(slots, steps, carried, sourceIndex, 0);
-            apply(slots, steps, carried, index, 0);
-            if (carried[0] != null) apply(slots, steps, carried, sourceIndex, 0);
+            apply(slots, steps, carried, sourceIndex, 0, firstSlot);
+            apply(slots, steps, carried, index, 0, firstSlot);
+            if (carried[0] != null) apply(slots, steps, carried, sourceIndex, 0, firstSlot);
         }
         if (!slots.equals(target)) throw new IllegalStateException("Planner did not reach sorted result");
         return new Plan(steps, target);
     }
 
-    private static void apply(List<Stack> slots, List<Step> steps, Stack[] carried, int slot, int button) {
+    private static void apply(List<Stack> slots, List<Step> steps, Stack[] carried, int slot, int button, int firstSlot) {
         var before = new ArrayList<>(slots);
         Stack carriedBefore = carried[0];
         Stack clicked = slots.get(slot);
@@ -114,7 +120,7 @@ public final class InventoryPlanner {
             slots.set(slot, carried[0]);
             carriedAfter = clicked;
         }
-        steps.add(new Step(new Click(FIRST_SLOT + slot, button), before, carriedBefore,
+        steps.add(new Step(new Click(firstSlot + slot, button), before, carriedBefore,
                 new ArrayList<>(slots), carriedAfter));
         carried[0] = carriedAfter;
     }

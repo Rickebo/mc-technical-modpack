@@ -102,3 +102,6 @@ python3 scripts/build_pack.py --build-custom
 The result is `dist/mc-technical-modpack.zip` plus a SHA-512 sidecar. No Python
 dependencies are required. Production packaging without `--build-custom`
 requires authenticated `gh` access to this repository's mod release assets.
+
+Run client tests with `SDL_VIDEODRIVER=x11 xvfb-run -a` before the module's Gradle
+command to keep Minecraft on the virtual display, including on Wayland desktops.

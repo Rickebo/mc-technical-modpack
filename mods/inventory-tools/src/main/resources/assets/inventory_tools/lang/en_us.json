@@ -8,5 +8,6 @@
   "inventory_tools.config.debounceTicks.comment": "Wait this many stable ticks after a storage change before sorting.",
   "inventory_tools.config.sortNow": "Sort inventory now",
   "inventory_tools.config.sortNow.comment": "Sort and combine stacks in main storage. The hotbar stays in its current order.",
-  "inventory_tools.config.openConfigGui": "Open Inventory Tools GUI"
+  "inventory_tools.config.openConfigGui": "Open Inventory Tools GUI",
+  "inventory_tools.button.sortChest": "Sort and combine chest contents"
 }

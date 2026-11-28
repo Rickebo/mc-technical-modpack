@@ -25,6 +25,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Test both client mods with the complete pack and a dedicated server
+        env:
+          SDL_VIDEODRIVER: x11
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y xvfb mesa-vulkan-drivers

@@ -9,9 +9,27 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.chat.Component;
 
 @Mixin(AbstractContainerScreen.class)
 public abstract class AbstractContainerScreenMixin {
+    @Inject(method = "init", at = @At("TAIL"))
+    private void inventorytools$chestSortButton(CallbackInfo ci) {
+        if (!((Object) this instanceof ContainerScreen)) return;
+        var screen = (AbstractContainerScreenAccessor) this;
+        var button = Button.builder(Component.translatable("inventory_tools.button.sort"),
+                clicked -> InventoryTools.INSTANCE.sortFromChestScreen())
+                .bounds(screen.inventorytools$leftPos() + screen.inventorytools$imageWidth() - 39,
+                        screen.inventorytools$topPos() + 4, 34, 12)
+                .tooltip(Tooltip.create(Component.translatable("inventory_tools.button.sortChest")))
+                .build();
+        ((ScreenAccessor) this).inventorytools$addRenderableWidget(button);
+    }
+
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void inventorytools$protectCursor(MouseButtonEvent event, boolean doubleClick,
                                                CallbackInfoReturnable<Boolean> cir) {
