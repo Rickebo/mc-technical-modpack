@@ -37,8 +37,10 @@ def write_zip(output, entries):
             archive.writestr(info, data)
 
 
-def build(output, cache, build_custom=False):
+def build(output, cache, build_custom=False, pack_version=None):
     config = json.loads((ROOT / "versions.json").read_text())
+    if pack_version is not None:
+        config["pack_version"] = pack_version
     cache.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(max_workers=6) as pool:
         jars = list(pool.map(lambda mod: download(mod, cache), config["mods"]))

@@ -55,7 +55,7 @@ Merge a PR into `main`:
    Runtime jars and `checksums.json` are published under `mod/<id>/v<version>-<tree>`.
 2. **Release modpack** consumes the successful mod workflow's handoff. A new mod
    release, changes to `versions.json`, pack overrides, or build/release scripts
-   cause a new zip release under `pack/v<pack_version>-<commit>`.
+   cause a new zip release under `pack/v<major>.<minor>.<patch>`.
 3. The pack downloads custom jars from those exact mod releases. Every pack
    records its source commit and the complete resolved inventory.
 
@@ -71,6 +71,17 @@ after all jars have finished uploading. Tags pushed with an external credential
 also trigger the pack workflow. Published releases are immutable to these scripts;
 duplicate triggers skip an existing release, and interrupted draft uploads can be retried.
 
+Pack versions follow Conventional Commits through the pinned `convco` tool:
+`fix:` advances the patch, `feat:` advances the minor, and a breaking change
+advances the major. Those rules apply while the major version is zero, so a
+feature moves `0.1.x` to `0.2.0`. If a pack-triggering commit has no versioned
+type (such as `docs:` or `chore:`), it receives a patch bump so each actual pack
+release has a new version. Semantic pack tags are stable; the zip filename and
+manifest retain the source commit for provenance. Existing `pack/v0.1.0-<sha>`
+releases remain the migration baseline. Retries of an already released commit
+are idempotent, and a delayed workflow for a commit included in a newer release
+is skipped.
+
 Both release workflows can be run manually from Actions. Re-run **Release mods**
 to recover a failed mod publication and hand off to the pack again. Pack releases
 are marked latest; separate mod releases are not. Use PRs for changes; CI runs tests
@@ -80,8 +91,8 @@ and downloads the pinned jars to build a preview zip.
 
 Edit that mod's entry in `versions.json` with its exact version, Modrinth version
 ID, URL, filename, and SHA-512. Merge to `main` to release the updated pack.
-Change `pack_version` for a new human-facing pack version; the source commit
-suffix distinguishes each release without bot commits or manual version bumps.
+`pack_version` in `versions.json` is the bootstrap version used if no pack tag
+exists yet; future release versions come from conventional commits.
 Place shareable configuration in `pack/overrides/config/`. Do not add personal
 worlds, accounts, server lists, or machine-specific launcher configuration.
 
@@ -140,3 +151,6 @@ Extra Gradle arguments can be appended, such as `-PpackTestMods=/path/to/jars`.
 The wrapper keeps Minecraft on a virtual X11 display, including on Wayland
 desktops, and routes test audio to OpenAL's null backend. Your normal Minecraft
 audio settings are unaffected.
+The in-process dedicated-server tests omit Distant Horizons because its current
+client callback casts the test server's `ServerLevel` to `ClientLevel`; published
+packs still include it.

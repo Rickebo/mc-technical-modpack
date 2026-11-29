@@ -131,12 +131,32 @@ class PipelineTests(unittest.TestCase):
             mod = {"id": "fixture", "tag": "mod/fixture/v0.1.0-abc"}
             with patch.object(build_pack, "ROOT", root), patch.object(build_pack, "modules", return_value=[mod]), patch.object(build_pack, "run", side_effect=fake_run):
                 output = root / "dist/pack.zip"
-                build_pack.build(output, root / "cache")
+                build_pack.build(output, root / "cache", pack_version="0.4.2")
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(archive.read("mods/fixture.jar"), data)
                 self.assertEqual(archive.read("config/example.json"), b"{}")
                 manifest = json.loads(archive.read("pack-manifest.json"))
+                self.assertEqual(manifest["pack_version"], "0.4.2")
                 self.assertEqual(manifest["custom_mods"][0]["sha512"]["fixture.jar"], checksum)
+
+    def test_test_pack_mod_exclusions_are_explicit_and_leave_other_mods(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pack = root / "pack.zip"
+            ids = ("distanthorizons", "entityculling")
+            with zipfile.ZipFile(pack, "w") as archive:
+                for mod_id in ids:
+                    jar = io.BytesIO()
+                    with zipfile.ZipFile(jar, "w") as contents:
+                        contents.writestr("fabric.mod.json", json.dumps({"id": mod_id}))
+                    archive.writestr(f"mods/{mod_id}.jar", jar.getvalue())
+            output = root / "runtime"
+            prepare(pack, output, own_mod_id="fixture", provided_mod_ids=())
+            self.assertEqual({path.name for path in output.glob("*.jar")},
+                             {"distanthorizons.jar", "entityculling.jar"})
+            prepare(pack, output, own_mod_id="fixture", provided_mod_ids=(),
+                    excluded_mod_ids=("distanthorizons",))
+            self.assertEqual({path.name for path in output.glob("*.jar")}, {"entityculling.jar"})
 
     def test_interrupted_draft_can_resume(self):
         with patch.object(common, "release_info", return_value={"draft": True}), patch.object(common, "run") as run:
