@@ -1,5 +1,5 @@
 {
-  "version": "0.3.2",
+  "version": "0.3.3",
   "include_in_pack": true,
   "build": ["./gradlew", "clean", "build", "-Pmod_version={version}", "--console=plain"],
   "artifact": "build/libs/auto-tool-switch-*.jar"

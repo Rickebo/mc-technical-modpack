@@ -20,7 +20,12 @@ Fortune**. Fortune selects the highest safe available Fortune level when it
 changes drops. **Overrides** contains editable lists of exact block IDs for each
 preference. The Fortune list initially contains the 16 normal/deepslate overworld
 ore variants plus Nether gold and quartz ores (18 entries total); the Silk list
-starts empty. Block overrides take priority over the global mode; Silk wins if a
+starts empty. **Overrides → Ignore Fortune for leaves** is enabled by default:
+in Dynamic mode, leaves may use a faster sword or hoe instead of preserving a
+held pickaxe’s Fortune level. Silk Touch and shears drop behavior remain
+respected. Disable this setting to preserve Fortune-dependent leaf drops; an
+explicit leaf override or global Silk/Fortune preference also takes precedence.
+Block overrides take priority over the global mode; Silk wins if a
 block appears in both lists. If the requested drop behavior has no safe eligible
 hotbar choice, selection falls back to Dynamic.
 

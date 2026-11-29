@@ -54,5 +54,8 @@
   "auto_tool_switch.config.comment.silkOverrides": "Exact block IDs, one per line. Empty by default. These exceptions take precedence over Fortune overrides and the global preference. Example: minecraft:diamond_ore.",
   "auto_tool_switch.preference.dynamic": "Dynamic",
   "auto_tool_switch.preference.silk_touch": "Prefer Silk Touch",
-  "auto_tool_switch.preference.fortune": "Prefer Fortune"
+  "auto_tool_switch.preference.fortune": "Prefer Fortune",
+  "auto_tool_switch.config.name.ignoreFortuneOnLeaves": "Ignore Fortune for leaves",
+  "auto_tool_switch.config.prettyName.ignoreFortuneOnLeaves": "Ignore Fortune for leaves",
+  "auto_tool_switch.config.comment.ignoreFortuneOnLeaves": "In Dynamic mode, choose faster suitable tools for leaves even if the held tool has Fortune. Enabled by default. Silk Touch and shears drop behavior remain respected. Explicit Silk/Fortune block overrides and global preferences take precedence. Turn off to preserve Fortune-dependent leaf drops."
 }

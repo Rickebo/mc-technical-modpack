@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /** These fingerprints describe vanilla 26.3, not server-private loot tables. */
 public final class DropProfiles {
     private static final JsonObject PROFILES = load();
+    /** A negative Fortune level permits any level, while preserving the selected loot branch. */
     public record Intent(boolean silk, int fortune, boolean shears, boolean breaksPots) {
         public static Intent from(Player player, ItemStack stack) {
             return new Intent(level(player, stack, Enchantments.SILK_TOUCH) > 0,
@@ -45,7 +46,7 @@ public final class DropProfiles {
         var expected = rows.get(index(intent.silk, intent.shears, true)).getAsJsonObject();
         var tested = rows.get(index(actual.silk, actual.shears, candidate.is(ItemTags.CLUSTER_MAX_HARVESTABLES))).getAsJsonObject();
         return expected.get("signature").equals(tested.get("signature")) &&
-                (!expected.get("fortune").getAsBoolean() || intent.fortune == actual.fortune);
+                (!expected.get("fortune").getAsBoolean() || intent.fortune < 0 || intent.fortune == actual.fortune);
     }
 
     private static int index(boolean silk, boolean shears, boolean cluster) {

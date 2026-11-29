@@ -33,6 +33,7 @@ public final class GuiSettings {
     public static final ConfigInteger RESERVE = new ConfigInteger("durabilityReserve", 2, 0, 10000).apply(PREFIX);
     public static final ConfigBooleanHotkeyed RESTORE = toggle("restoreOnRelease", true);
     public static final ConfigBooleanHotkeyed DEBUG = toggle("debug", false);
+    public static final ConfigBooleanHotkeyed LEAF_FORTUNE = toggle("ignoreFortuneOnLeaves", true);
     public static final ConfigOptionList PREFERENCE = new ConfigOptionList("dropPreference", DropPreference.DYNAMIC).apply(PREFIX);
     public static final ConfigStringList FORTUNE_BLOCKS = new ConfigStringList("fortuneOverrides", ImmutableList.copyOf(ToolConfig.DEFAULT_FORTUNE_BLOCKS)).apply(PREFIX);
     public static final ConfigStringList SILK_BLOCKS = new ConfigStringList("silkOverrides", ImmutableList.of()).apply(PREFIX);
@@ -48,10 +49,10 @@ public final class GuiSettings {
     }
 
     public static List<IConfigBase> general() { return List.of(ENABLED, PREFERENCE, RESERVE, RESTORE, DEBUG); }
-    public static List<IConfigBase> overrides() { return List.of(FORTUNE_BLOCKS, SILK_BLOCKS); }
+    public static List<IConfigBase> overrides() { return List.of(LEAF_FORTUNE, FORTUNE_BLOCKS, SILK_BLOCKS); }
 
     private static List<ConfigBooleanHotkeyed> toggles() {
-        var options = new ArrayList<>(List.of(ENABLED, RESTORE, DEBUG));
+        var options = new ArrayList<>(List.of(ENABLED, RESTORE, DEBUG, LEAF_FORTUNE));
         options.addAll(LOCKS);
         return options;
     }
@@ -77,6 +78,7 @@ public final class GuiSettings {
         });
         bind(RESTORE, () -> config().restoreOnRelease, value -> config().restoreOnRelease = value);
         bind(DEBUG, () -> config().debug, value -> config().debug = value);
+        bind(LEAF_FORTUNE, () -> config().ignoreFortuneOnLeaves, value -> config().ignoreFortuneOnLeaves = value);
         RESERVE.setValueChangeCallback(option -> {
             if (!refreshing) {
                 config().durabilityReserve = option.getIntegerValue();
@@ -155,6 +157,7 @@ public final class GuiSettings {
             RESERVE.setIntegerValue(config().durabilityReserve);
             RESTORE.setBooleanValue(config().restoreOnRelease);
             DEBUG.setBooleanValue(config().debug);
+            LEAF_FORTUNE.setBooleanValue(config().ignoreFortuneOnLeaves);
             PREFERENCE.setOptionListValue(config().dropPreference);
             FORTUNE_BLOCKS.setStrings(config().fortuneOverrides);
             SILK_BLOCKS.setStrings(config().silkOverrides);

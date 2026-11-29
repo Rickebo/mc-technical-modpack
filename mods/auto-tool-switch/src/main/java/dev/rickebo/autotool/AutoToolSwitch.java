@@ -185,7 +185,11 @@ public final class AutoToolSwitch implements ClientModInitializer {
     private DropProfiles.Intent intentForBlock(Player player, BlockPos pos, BlockState state, int selected) {
         var dynamic = dynamicIntentForBlock(player, pos, state, selected);
         var mode = DropPreference.forBlock(config, state);
-        if (mode == DropPreference.DYNAMIC) return dynamic;
+        if (mode == DropPreference.DYNAMIC) {
+            if (config.ignoreFortuneOnLeaves && state.is(net.minecraft.tags.BlockTags.LEAVES))
+                return new DropProfiles.Intent(dynamic.silk(), -1, dynamic.shears(), dynamic.breaksPots());
+            return dynamic;
+        }
         if (mode == DropPreference.SILK_TOUCH) {
             var desired = new DropProfiles.Intent(true, dynamic.fortune(), false, dynamic.breaksPots());
             for (int slot = 0; slot < 9; slot++) {
