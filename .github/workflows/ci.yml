@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y xvfb mesa-vulkan-drivers
-          for module in auto-tool-switch inventory-tools mob-utils; do
+          for module in auto-tool-switch inventory-tools mob-utils audio-utils; do
             scripts/test-client.sh "$module"
             provided=(--provided-mod-id fabric-api)
             [[ "$module" == mob-utils ]] || provided+=(--provided-mod-id malilib)

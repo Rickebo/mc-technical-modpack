@@ -1,0 +1,9 @@
+{
+  "audio_utils.gui.title": "Audio Utils %s",
+  "audio_utils.hotkeys.category": "Audio Utils hotkeys",
+  "audio_utils.config.name.enabled": "Enabled",
+  "audio_utils.config.prettyName.enabled": "Enabled",
+  "audio_utils.config.comment.enabled": "Mute sounds from selected entity types. Muted entity sounds stop immediately; player, block, music, and UI audio stay enabled.",
+  "audio_utils.config.name.openConfigGui": "Open settings",
+  "audio_utils.config.prettyName.openConfigGui": "Open settings"
+}

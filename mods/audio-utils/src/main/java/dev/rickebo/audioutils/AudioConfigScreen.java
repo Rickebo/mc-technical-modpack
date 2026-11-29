@@ -1,0 +1,54 @@
+package dev.rickebo.audioutils;
+
+import fi.dy.masa.malilib.event.InputEventHandler;
+import fi.dy.masa.malilib.gui.GuiConfigsBase;
+import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import java.util.List;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+
+public final class AudioConfigScreen extends GuiConfigsBase {
+    private enum Tab { GENERAL, ENTITIES, HOTKEYS }
+    private static Tab tab = Tab.GENERAL;
+
+    public AudioConfigScreen() {
+        super(10, 50, "audio_utils", Minecraft.getInstance().gui.screen(), "audio_utils.gui.title",
+                FabricLoader.getInstance().getModContainer("audio_utils").orElseThrow()
+                        .getMetadata().getVersion().getFriendlyString());
+    }
+
+    @Override public void initGui() {
+        super.initGui();
+        clearOptions();
+        int x = 10;
+        for (Tab next : Tab.values()) {
+            String label = switch (next) { case GENERAL -> "General"; case ENTITIES -> "Entity Sounds"; case HOTKEYS -> "Hotkeys"; };
+            var button = new ButtonGeneric(x, 26, -1, 20, label);
+            button.setEnabled(tab != next);
+            addButton(button, (clicked, mouse) -> {
+                getListWidget().applyPendingModifications();
+                onSettingsChanged();
+                tab = next;
+                reCreateListWidget();
+                initGui();
+            });
+            x += button.getWidth() + 3;
+        }
+    }
+
+    @Override public List<ConfigOptionWrapper> getConfigs() {
+        return ConfigOptionWrapper.createFor(switch (tab) {
+            case GENERAL -> GuiSettings.general();
+            case ENTITIES -> GuiSettings.entities();
+            case HOTKEYS -> GuiSettings.hotkeyRows();
+        });
+    }
+
+    @Override protected int getConfigWidth() { return 250; }
+
+    @Override protected void onSettingsChanged() {
+        super.onSettingsChanged();
+        AudioUtilsClient.config.save();
+        InputEventHandler.getKeybindManager().updateUsedKeys();
+    }
+}
