@@ -31,11 +31,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y xvfb mesa-vulkan-drivers
           for module in auto-tool-switch inventory-tools mob-utils; do
-            xvfb-run -a "mods/$module/gradlew" -p "mods/$module" runClientGameTest --console=plain
+            scripts/test-client.sh "$module"
             provided=(--provided-mod-id fabric-api)
             [[ "$module" == mob-utils ]] || provided+=(--provided-mod-id malilib)
             python scripts/prepare_pack_tests.py --own-mod-id "${module//-/_}" --output ".cache/pack-test-mods/$module" "${provided[@]}"
-            xvfb-run -a "mods/$module/gradlew" -p "mods/$module" runClientGameTest -PpackTestMods="$GITHUB_WORKSPACE/.cache/pack-test-mods/$module" --console=plain
+            scripts/test-client.sh "$module" -PpackTestMods="$GITHUB_WORKSPACE/.cache/pack-test-mods/$module"
           done
       - name: Verify Mob Utils dedicated server startup and shutdown
         run: python scripts/test_mob_server.py
