@@ -219,12 +219,71 @@ public final class ToolGameTest implements FabricClientGameTest {
                     }
                 }
             });
+            if (!FabricLoader.getInstance().isModLoaded("distanthorizons"))
+                verifyInstantDirtTransition(context, server, connection);
             verifyHeldMiningSelection(context, server, connection);
             org.slf4j.LoggerFactory.getLogger("auto-tool-switch-test").info(
                     FabricLoader.getInstance().isModLoaded("distanthorizons")
                     ? "Pack selection and Tweakeroo compatibility checks passed; mining packets covered by standalone run."
                     : "Standalone selection, actual loot, manual control, and server mining packet checks passed.");
         }
+    }
+
+    private static void verifyInstantDirtTransition(ClientGameTestContext context,
+                                                    TestServerContext server,
+                                                    TestServerConnection connection) {
+        setup(context, server, connection, Blocks.STONE.defaultBlockState(),
+                new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SHOVEL));
+        server.runOnServer(s -> {
+            var player = connection.getServerPlayer();
+            player.getInventory().getItem(1).enchant(s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                    .getOrThrow(Enchantments.EFFICIENCY), 5);
+            player.getInventory().getItem(0).enchant(s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                    .getOrThrow(Enchantments.EFFICIENCY), 5);
+            connection.getServerLevel().setBlock(TARGET.above(), Blocks.DIRT.defaultBlockState(), 3);
+            player.inventoryMenu.broadcastChanges();
+        });
+        connection.waitForClientboundPackets();
+        context.waitFor(mc -> mc.level.getBlockState(TARGET.above()).is(Blocks.DIRT));
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            AutoToolSwitch.INSTANCE.reset(false);
+            AutoToolSwitch.INSTANCE.config = new ToolConfig();
+            mc.options.keyAttack.setDown(true);
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    net.minecraft.world.phys.Vec3.atCenterOf(TARGET));
+            mc.gameMode.startDestroyBlock(TARGET, Direction.UP);
+            var access = (dev.rickebo.autotool.mixin.GameModeAccess) mc.gameMode;
+            if (!access.autotool$isDestroying()) throw new AssertionError("Stone should need continued mining");
+            mc.gameMode.continueDestroyBlock(TARGET.above(), Direction.UP);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "instant dirt must choose the shovel");
+            if (!mc.level.getBlockState(TARGET.above()).isAir())
+                throw new AssertionError("Efficiency shovel should instantly break dirt; grounded=" + mc.player.onGround()
+                        + " progress=" + mc.level.getBlockState(TARGET.above()).getDestroyProgress(mc.player, mc.level, TARGET.above()));
+            if (!access.autotool$isDestroying() || !access.autotool$destroyBlockPos().equals(TARGET))
+                throw new AssertionError("Fixture did not reproduce vanilla's cached stone target");
+            mc.gameMode.continueDestroyBlock(TARGET, Direction.UP);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0,
+                    "returning to cached stone after instant dirt must switch back to the pickaxe");
+        });
+        connection.waitForServerboundPackets();
+        server.runOnServer(s -> {
+            if (connection.getServerPlayer().getInventory().getSelectedSlot() != 0)
+                throw new AssertionError("Server did not receive the pickaxe selection");
+        });
+        context.waitFor(mc -> mc.level.getBlockState(TARGET).isAir(), 100);
+        connection.waitForServerboundPackets();
+        server.waitFor(s -> connection.getServerLevel().getBlockState(TARGET).isAir(), 100);
+        server.runOnServer(s -> {
+            var inventory = connection.getServerPlayer().getInventory();
+            if (inventory.getItem(0).getDamageValue() != 1 || inventory.getItem(1).getDamageValue() != 1)
+                throw new AssertionError("Server must mine stone with the pickaxe and dirt with the shovel");
+        });
+        context.runOnClient(mc -> {
+            mc.options.keyAttack.setDown(false);
+            mc.gameMode.stopDestroyBlock();
+            AutoToolSwitch.INSTANCE.reset(false);
+        });
     }
 
     private static void verifyHeldMiningSelection(ClientGameTestContext context,

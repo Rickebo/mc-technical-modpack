@@ -39,7 +39,9 @@ number-key selection, pick-block, or an authoritative slot correction wins for
 the current block and updates that tool type’s preference.
 Locked selected slots, active item use, screens, creative/adventure/spectator,
 air, and unbreakable blocks do not trigger switching. A valid ongoing break is
-not repeatedly reselected. Selected-slot updates are sent before mining starts;
+not repeatedly reselected. The ongoing-break check includes the held item, so
+instantly breaking dirt and returning to a partially mined stone block still
+selects the pickaxe correctly. Selected-slot updates are sent before mining starts;
 the mod leaves vanilla mining progress and server permission checks intact.
 
 ## Controls
