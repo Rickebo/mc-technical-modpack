@@ -128,5 +128,15 @@ The result is `dist/mc-technical-modpack.zip` plus a SHA-512 sidecar. No Python
 dependencies are required. Production packaging without `--build-custom`
 requires authenticated `gh` access to this repository's mod release assets.
 
-Run client tests with `SDL_VIDEODRIVER=x11 xvfb-run -a` before the module's Gradle
-command to keep Minecraft on the virtual display, including on Wayland desktops.
+Run client tests on Linux through the silent background-test wrapper:
+
+```sh
+scripts/test-client.sh inventory-tools
+scripts/test-client.sh auto-tool-switch
+scripts/test-client.sh mob-utils
+```
+
+Extra Gradle arguments can be appended, such as `-PpackTestMods=/path/to/jars`.
+The wrapper keeps Minecraft on a virtual X11 display, including on Wayland
+desktops, and routes test audio to OpenAL's null backend. Your normal Minecraft
+audio settings are unaffected.
