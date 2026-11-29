@@ -35,7 +35,18 @@ public abstract class AbstractContainerScreenMixin {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void inventorytools$protectCursor(MouseButtonEvent event, boolean doubleClick,
                                                CallbackInfoReturnable<Boolean> cir) {
-        if (InventoryTools.INSTANCE.shouldBlockContainerInput()) cir.setReturnValue(true);
+        if (InventoryTools.INSTANCE.isDepositMarking()) {
+            var screen = (AbstractContainerScreen<?>) (Object) this;
+            if (!InventoryTools.INSTANCE.isDepositCancelButtonClick(screen, event)) {
+                InventoryTools.INSTANCE.interceptDepositClick(screen, event);
+                cir.setReturnValue(true);
+            }
+        }
+        else if (InventoryTools.INSTANCE.isChestWorkflowActive()) {
+            InventoryTools.INSTANCE.onContainerInteraction();
+            cir.setReturnValue(true);
+        }
+        else if (InventoryTools.INSTANCE.shouldBlockContainerInput()) cir.setReturnValue(true);
         else if (InventoryTools.INSTANCE.interceptReservationClick((AbstractContainerScreen<?>) (Object) this, event))
             cir.setReturnValue(true);
         else InventoryTools.INSTANCE.onContainerInteraction();
@@ -46,10 +57,16 @@ public abstract class AbstractContainerScreenMixin {
                                                   int mouseX, int mouseY, CallbackInfo ci) {
         var screen = (AbstractContainerScreen<?>) (Object) this;
         var remembered = InventoryTools.INSTANCE.reservationMarker(screen, slot);
+        // AbstractContainerScreen.extractContents already translates the extractor pose by
+        // leftPos/topPos before calling extractSlot, so slot coordinates are local here.
+        int x = slot.x;
+        int y = slot.y;
+        if (InventoryTools.INSTANCE.isDepositMarking() && screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+                && InventoryTools.INSTANCE.isDepositMarked(slot)) {
+            graphics.fill(x + 1, y + 1, x + 8, y + 8, 0xFF2D8C59);
+            graphics.text(net.minecraft.client.Minecraft.getInstance().font, "D", x + 2, y, 0xFFFFFFFF);
+        }
         if (remembered.isEmpty()) return;
-        var accessor = (AbstractContainerScreenAccessor) this;
-        int x = accessor.inventorytools$leftPos() + slot.x;
-        int y = accessor.inventorytools$topPos() + slot.y;
         if (slot.getItem().isEmpty()) graphics.fakeItem(remembered, x, y);
         int color = InventoryTools.INSTANCE.reservationConflict(screen, slot) ? 0xFFD63F3F : 0xFF397750;
         graphics.fill(x + 9, y, x + 16, y + 8, color);
@@ -58,7 +75,17 @@ public abstract class AbstractContainerScreenMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void inventorytools$protectCursor(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        if (InventoryTools.INSTANCE.shouldBlockContainerInput() && event.key() != InputConstants.KEY_ESCAPE)
+        if (InventoryTools.INSTANCE.isDepositMarking()) {
+            if (event.key() != InputConstants.KEY_ESCAPE && event.key() != InputConstants.KEY_E) cir.setReturnValue(true);
+            else InventoryTools.INSTANCE.onContainerInteraction();
+        } else if (InventoryTools.INSTANCE.isChestWorkflowActive()) {
+            InventoryTools.INSTANCE.onContainerInteraction();
+            boolean closeKey = event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_E;
+            boolean chatKey = event.key() == InputConstants.KEY_T || event.key() == InputConstants.KEY_SLASH;
+            if (!InventoryTools.INSTANCE.canCloseDuringWorkflow() && closeKey) cir.setReturnValue(true);
+            else if (!closeKey && !chatKey) cir.setReturnValue(true);
+        }
+        else if (InventoryTools.INSTANCE.shouldBlockContainerInput() && event.key() != InputConstants.KEY_ESCAPE)
             cir.setReturnValue(true);
         else InventoryTools.INSTANCE.onContainerInteraction();
     }
@@ -71,6 +98,12 @@ public abstract class AbstractContainerScreenMixin {
     private void inventorytools$dragActivity(MouseButtonEvent event, double dx, double dy,
                                             CallbackInfoReturnable<Boolean> cir) {
         InventoryTools.INSTANCE.onContainerInteraction();
+    }
+
+    @Inject(method = "removed", at = @At("TAIL"))
+    private void inventorytools$inventoryClosed(CallbackInfo ci) {
+        if ((Object) this instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
+            InventoryTools.INSTANCE.inventoryScreenRemoved();
     }
 
 }

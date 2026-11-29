@@ -23,5 +23,16 @@ public abstract class InventoryScreenMixin {
                         34, 16)
                 .build();
         ((ScreenAccessor) this).inventorytools$addRenderableWidget(button);
+        if (InventoryTools.INSTANCE.isDepositMarking()) {
+            int left = ((AbstractContainerScreenAccessor) this).inventorytools$leftPos();
+            int top = ((AbstractContainerScreenAccessor) this).inventorytools$topPos();
+            int width = ((AbstractContainerScreenAccessor) this).inventorytools$imageWidth();
+            int height = ((AbstractContainerScreenAccessor) this).inventorytools$imageHeight();
+            var cancel = Button.builder(Component.translatable("inventory_tools.button.cancelDeposit"),
+                    clicked -> InventoryTools.INSTANCE.cancelDepositMarkingFromButton())
+                    .bounds(left + width - 91, top + height + 2, 50, 16)
+                    .build();
+            ((ScreenAccessor) this).inventorytools$addRenderableWidget(cancel);
+        }
     }
 }

@@ -3,6 +3,7 @@
   "inventory_tools.button.sort": "Sort",
   "inventory_tools.hotkeys.category": "Inventory Tools",
   "inventory_tools.button.sortChest": "Sort and combine chest contents",
+  "inventory_tools.button.cancelDeposit": "Cancel",
   "inventory_tools.config.name.autoSort": "Autosort main inventory",
   "inventory_tools.config.prettyName.autoSort": "Autosort main inventory",
   "inventory_tools.config.comment.autoSort": "Keep the 27 main inventory slots sorted after pickups and chest transfers. Chest layout, hotbar, equipment and crafting stay under manual control. Waits for an empty cursor and released Shift/mouse buttons.",
@@ -17,5 +18,14 @@
   "inventory_tools.config.comment.sortNow": "Sort and combine main storage. The chest Sort button sorts only the chest.",
   "inventory_tools.config.name.openConfigGui": "Open Inventory Tools GUI",
   "inventory_tools.config.prettyName.openConfigGui": "Open Inventory Tools GUI",
-  "inventory_tools.config.comment.openConfigGui": "Open these settings."
+  "inventory_tools.config.comment.openConfigGui": "Open these settings.",
+  "inventory_tools.config.name.selectChest": "Select chest under crosshair",
+  "inventory_tools.config.prettyName.selectChest": "Select chest under crosshair",
+  "inventory_tools.config.comment.selectChest": "Select or deselect a reachable chest, trapped chest, or barrel. The selected chest outline is visible in the world. Command: /it select.",
+  "inventory_tools.config.name.sortSelectedChests": "Sort selected chests",
+  "inventory_tools.config.prettyName.sortSelectedChests": "Sort selected chests",
+  "inventory_tools.config.comment.sortSelectedChests": "Scan and redistribute selected chest contents into category groups. Command: /it sort. All selected chests must be reachable; the hotbar and equipment are not used as scratch space.",
+  "inventory_tools.config.name.markForDeposit": "Mark stacks for chest deposit",
+  "inventory_tools.config.prettyName.markForDeposit": "Mark stacks for chest deposit",
+  "inventory_tools.config.comment.markForDeposit": "Open the player inventory to mark exact stacks. Close with E or Escape to deposit; use the Cancel button to exit without moving items. Command: /it deposit."
 }

@@ -6,7 +6,8 @@
   "entrypoints": {
     "fabric-client-gametest": [
       "dev.rickebo.inventorytools.InventoryGameTest",
-      "dev.rickebo.inventorytools.ChestGameTest"
+      "dev.rickebo.inventorytools.ChestGameTest",
+      "dev.rickebo.inventorytools.ChestWorkflowGameTest"
     ]
   }
 }

@@ -1,6 +1,7 @@
 # Inventory Tools
 
-Client-side inventory sorting and stack consolidation for Minecraft 26.3.
+Client-side inventory sorting and stack consolidation for Minecraft 26.3,
+Fabric Loader 0.20.1, and Fabric API 0.166.2+26.3.
 
 Open your player inventory and use the small **Sort** button, press **Y**, or run
 `/inventorytools sort`. Open the MaLiLib settings with **J, C** or
@@ -19,15 +20,42 @@ Sorting fills reserved stacks first and keeps at least one item in each matching
 reserved slot when enough items are available. If the requested layout cannot
 fit safely, the sort stops without changing inventory.
 
-Open a single or double chest and click the small **Sort** button at the top
-right of its window to sort and combine the chest's contents. Chest sorting is
-manual. Autosort affects only your main inventory, including while this chest
-window is open. It also works while your inventory, shulker boxes, hoppers,
-or other standard container screens are open. It never rearranges the container. Sorting never transfers items
-between the two regions. The button also works with the standard chest-style menus used by ender chests and barrels.
-Closing the chest or receiving a server correction cancels remaining work.
-Specialized menus such as furnaces and shulker boxes do not get a chest-sort
-button.
+### Selecting and sorting chests
+
+Look at a reachable chest, trapped chest, or barrel and run **`/it select`** (or
+use its configurable hotkey). Selected storage is outlined in-world; selecting
+it again removes it. Double-chest halves are one selection. The selection,
+sort, and deposit hotkeys can be changed in the MaLiLib GUI. Use **`/it sort`**
+to scan every selected chest and redistribute contents by category, placing
+each category in the selected chest with the strongest existing affinity. The
+defaults keep redstone mechanisms and rails together, wood/building materials,
+earth, minerals, plants, food, mob drops, equipment, and other items in separate
+groups. A small Sort button still sorts the currently open supported chest.
+
+Chest work uses ordinary reachable block interaction and vanilla container
+clicks. It does not walk to chests or bypass protection. The mod scans and
+rechecks all selected storage before changing anything, and waits for a full
+server inventory snapshot after each native click group and before opening the
+next chest. It does not sort ender chests or
+other shared/personal menus.
+
+Use **`/it deposit`** to open a marking screen. Click your own stacks to mark
+them, then close the inventory with E or Escape to start depositing. A visible
+Cancel button exits marking without transferring anything. Deposits prefer a
+chest containing the exact item, then a chest with items in the same category,
+then an empty selected chest. If those chests have no room, the remainder stays
+in your inventory. Bundles are left in place. Hotbar stacks are considered only
+when you mark them explicitly.
+
+Use **`/it cancel`** to stop at the next safe point, **`/it status`** to check
+progress, **`/it clear`** to remove the selection, and **`/it recover`** to
+reconcile an interrupted temporary storage operation. Recovery is saved per
+player and world, follows the player across dimensions, and requires you to
+return to the original dimension and explicitly invoke recovery. If a chest
+open cannot be resolved before timeout, reconnect before starting another chest
+operation. Recovery compares saved item states and leaves unmatched chest or
+player contents untouched. Autosort
+pauses while a chest workflow or deposit marking is active.
 
 Player-inventory sorting and consolidation operate only on storage slots 9 through 35.
 They sort stacks by item and components and combine compatible stacks up to
@@ -57,16 +85,19 @@ button still sorts only the chest.
 
 ```sh
 ./gradlew test build
-env -u WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 xvfb-run -a ./gradlew runClientGameTest
+scripts/test-client.sh inventory-tools
 ```
 
-The client game test uses a dedicated test server and checks actual vanilla
+The client game tests use a dedicated test server and check actual vanilla
 inventory click packets and authoritative server inventory, sorting, stack
 limits, component distinctions, reservations and empty markers, hotbar preservation, autosort debounce,
-container deferral, cancellation between click groups, and the player
-inventory button. Chest tests use real single/double chest menus against a
-dedicated server, including completely full chests, component-safe consolidation,
-an occupied cursor, closing mid-sort, and automatic maintenance of main storage
-after real shift-clicks in both directions, preserving the chest layout. They verify exact server-side item
-totals and an unchanged player inventory. Tests do not modify a user's Minecraft
-instance or world.
+container deferral, cancellation between click groups, and the inventory button.
+Chest-workflow tests use native server menus for mixed-category sorting, double
+chest deduplication, barrels, trapped chests, a full player inventory loan,
+deposit marking and its Cancel button, interrupted route/loan/deposit recovery,
+wrong-scratch refusal, failed journal writes, reach and sneak guards, and the
+timed-out-open retry fence. They verify server-side item totals, component
+identity, exact player inventory restoration, and no dropped item entities.
+Screenshots cover the selected-chest outline and deposit-marking UI. All
+background client tests use Xvfb and the silent OpenAL backend.
+Tests do not modify a user's Minecraft instance or world.
