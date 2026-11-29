@@ -28,6 +28,9 @@ public final class GuiSettings {
     public static final ConfigOptionList RESERVATION_MODIFIER = new ConfigOptionList(
             "reservationModifier", ReservationModifier.ALT).apply(PREFIX);
     public static final ConfigHotkey SORT = new ConfigHotkey("sortNow", "Y", KeybindSettings.DEFAULT).apply(PREFIX);
+    public static final ConfigHotkey SELECT_CHEST = new ConfigHotkey("selectChest", "NONE", KeybindSettings.DEFAULT).apply(PREFIX);
+    public static final ConfigHotkey SORT_CHESTS = new ConfigHotkey("sortSelectedChests", "NONE", KeybindSettings.DEFAULT).apply(PREFIX);
+    public static final ConfigHotkey DEPOSIT = new ConfigHotkey("markForDeposit", "NONE", KeybindSettings.DEFAULT).apply(PREFIX);
     public static final ConfigHotkey OPEN = new ConfigHotkey("openConfigGui", "J,C",
             KeybindSettings.create(KeybindSettings.Context.ANY, KeyAction.PRESS, false, true, false, true)).apply(PREFIX);
     private static boolean refreshing;
@@ -69,6 +72,21 @@ public final class GuiSettings {
             InventoryTools.INSTANCE.requestManualSort("hotkey");
             return true;
         });
+        SELECT_CHEST.getKeybind().setCallback((action, key) -> {
+            if (action == KeyAction.RELEASE) return false;
+            InventoryTools.INSTANCE.selectChestUnderCrosshair();
+            return true;
+        });
+        SORT_CHESTS.getKeybind().setCallback((action, key) -> {
+            if (action == KeyAction.RELEASE) return false;
+            ChestAutomation.INSTANCE.startSort();
+            return true;
+        });
+        DEPOSIT.getKeybind().setCallback((action, key) -> {
+            if (action == KeyAction.RELEASE) return false;
+            ChestAutomation.INSTANCE.beginDepositMarking();
+            return true;
+        });
         OPEN.getKeybind().setCallback((action, key) -> {
             if (action == KeyAction.RELEASE) return false;
             open();
@@ -98,9 +116,10 @@ public final class GuiSettings {
     }
 
     public static List<IConfigBase> general() { return List.of(AUTO_SORT, DEBOUNCE, RESERVATION_MODIFIER, SORT); }
-    public static List<IHotkey> hotkeys() { return List.of(OPEN, AUTO_SORT, SORT); }
+    public static List<IHotkey> hotkeys() { return List.of(OPEN, AUTO_SORT, SORT, SELECT_CHEST, SORT_CHESTS, DEPOSIT); }
     public static List<IConfigBase> hotkeyRows() {
-        return List.of(OPEN, new BooleanHotkeyGuiWrapper(AUTO_SORT.getName(), AUTO_SORT, AUTO_SORT.getKeybind()).apply(PREFIX), SORT);
+        return List.of(OPEN, new BooleanHotkeyGuiWrapper(AUTO_SORT.getName(), AUTO_SORT, AUTO_SORT.getKeybind()).apply(PREFIX),
+                SORT, SELECT_CHEST, SORT_CHESTS, DEPOSIT);
     }
 
     public static void refresh() {

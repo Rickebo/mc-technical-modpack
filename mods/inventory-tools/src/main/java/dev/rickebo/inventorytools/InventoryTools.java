@@ -22,6 +22,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import org.slf4j.LoggerFactory;
 
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
@@ -62,12 +63,30 @@ public final class InventoryTools implements ClientModInitializer {
                             ctx.getSource().sendFeedback(Component.literal("Inventory autosort " + (INSTANCE.config.autoSort ? "enabled" : "disabled")));
                             return 1;
                         })))));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> dispatcher.register(
+                literal("it")
+                        .executes(ctx -> { ctx.getSource().sendFeedback(Component.literal("/it select | sort | cancel | deposit | clear | status | recover")); return 1; })
+                        .then(literal("select").executes(ctx -> { Minecraft.getInstance().schedule(() -> INSTANCE.selectChestUnderCrosshair()); return 1; }))
+                        .then(literal("sort").executes(ctx -> { Minecraft.getInstance().schedule(() -> ChestAutomation.INSTANCE.startSort()); return 1; }))
+                        .then(literal("cancel").executes(ctx -> { Minecraft.getInstance().schedule(() -> ChestAutomation.INSTANCE.cancel()); return 1; }))
+                        .then(literal("deposit").executes(ctx -> { Minecraft.getInstance().schedule(() -> ChestAutomation.INSTANCE.beginDepositMarking()); return 1; }))
+                        .then(literal("clear").executes(ctx -> { Minecraft.getInstance().schedule(() -> ChestAutomation.INSTANCE.clearSelection()); return 1; }))
+                        .then(literal("status").executes(ctx -> { Minecraft.getInstance().schedule(() -> ChestAutomation.INSTANCE.reportStatus()); return 1; }))
+                        .then(literal("recover").executes(ctx -> { Minecraft.getInstance().schedule(() -> ChestAutomation.INSTANCE.recover()); return 1; }))));
         FabricLoader.getInstance().getModContainer("inventory_tools").ifPresent(container ->
                 LoggerFactory.getLogger("inventory-tools").info("Loaded Inventory Tools {}", container.getMetadata().getVersion()));
     }
 
     public void requestManualSort(String origin) {
         Minecraft mc = Minecraft.getInstance();
+        if (ChestAutomation.INSTANCE.isBusy()) {
+            tell("Chest workflow is active; cancel it before sorting another inventory.");
+            return;
+        }
+        if (ChestAutomation.INSTANCE.hasPendingRecovery(mc)) {
+            tell("Resolve the saved chest recovery with /it recover before sorting this inventory.");
+            return;
+        }
         if (job != null && job.automatic && job.cancelRequested) recoverOrFinish(mc);
         if (job != null) {
             tell("Inventory sort is already running.");
@@ -104,18 +123,25 @@ public final class InventoryTools implements ClientModInitializer {
     }
 
     public boolean shouldBlockContainerInput() {
-        return job != null && job.ownsCursor;
+        return job != null && job.ownsCursor || ChestAutomation.INSTANCE.shouldBlockContainerInput();
     }
 
     /** Successful predicted clicks need no echo; any server correction stops the remaining plan. */
     public void onServerInventorySync() {
         if (job != null) job.cancelRequested = true;
+        ChestAutomation.INSTANCE.onPartialInventorySync();
+    }
+
+    public void onServerInventoryContent(ClientboundContainerSetContentPacket packet) {
+        if (job != null) job.cancelRequested = true;
+        ChestAutomation.INSTANCE.onFullInventoryContent(packet);
     }
 
     /** Native screen input restarts the quiet period; our packet clicks do not call this. */
     public void onContainerInteraction() {
         lastInteractionTick = tick;
         if (job != null && job.automatic) job.cancelRequested = true;
+        ChestAutomation.INSTANCE.onUserInteraction();
     }
 
     private boolean interactionBusy(Minecraft mc) {
@@ -134,6 +160,7 @@ public final class InventoryTools implements ClientModInitializer {
 
     private void tick(Minecraft mc) {
         tick++;
+        ChestAutomation.INSTANCE.tick(mc, tick);
         if (mc.player == null || mc.level == null) {
             if (job != null) job.cancelRequested = true;
             job = null;
@@ -143,6 +170,7 @@ public final class InventoryTools implements ClientModInitializer {
             return;
         }
         reservations.refreshContext(mc);
+        if (ChestAutomation.INSTANCE.isBusy()) return;
         if (observedMenu != mc.player.containerMenu) {
             observedMenu = mc.player.containerMenu;
             if (config.autoSort) autoSortAt = tick + config.debounceTicks;
@@ -162,7 +190,8 @@ public final class InventoryTools implements ClientModInitializer {
             if (config.autoSort) autoSortAt = tick + config.debounceTicks;
         }
 
-        if (!config.autoSort || interactionBusy(mc) || !canSort(mc)) return;
+        if (!config.autoSort || ChestAutomation.INSTANCE.isBusy() || ChestAutomation.INSTANCE.hasPendingRecovery(mc)
+                || interactionBusy(mc) || !canSort(mc)) return;
         if (autoSortAt >= 0 && tick >= autoSortAt) {
             autoSortAt = -1;
             startSort(mc, "inventory autosort", true, false);
@@ -277,7 +306,7 @@ public final class InventoryTools implements ClientModInitializer {
     }
 
     private boolean canSort(Minecraft mc) {
-        if (mc.player == null || mc.gameMode == null || mc.gameMode.isSpectator()
+        if (ChestAutomation.INSTANCE.isBusy() || mc.player == null || mc.gameMode == null || mc.gameMode.isSpectator()
                 || !mc.player.containerMenu.getCarried().isEmpty()) return false;
         return playerStorageStart(mc) >= 0 && isPlayerStorageScreen(mc);
     }
@@ -339,7 +368,7 @@ public final class InventoryTools implements ClientModInitializer {
         return values;
     }
 
-    private static InventoryPlanner.Stack toPlanStack(ItemStack stack) {
+    static InventoryPlanner.Stack toPlanStack(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return null;
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         DataComponentMap components = DataComponentMap.builder().addAll(stack.getComponents()).build();
@@ -391,6 +420,37 @@ public final class InventoryTools implements ClientModInitializer {
         observed = snapshot(mc.player.getInventory());
         if (config.autoSort) autoSortAt = tick + config.debounceTicks;
         return true;
+    }
+
+    public boolean isDepositMarking() { return ChestAutomation.INSTANCE.isMarkingDeposit(); }
+
+    public void selectChestUnderCrosshair() { ChestAutomation.INSTANCE.selectChestUnderCrosshair(); }
+
+    public boolean isChestWorkflowActive() { return ChestAutomation.INSTANCE.isBusy(); }
+
+    public boolean canCloseDuringWorkflow() { return ChestAutomation.INSTANCE.canCloseDuringWorkflow(); }
+
+    public boolean isDepositMarked(Slot slot) { return ChestAutomation.INSTANCE.isDepositMarked(slot); }
+
+    public boolean interceptDepositClick(AbstractContainerScreen<?> screen, MouseButtonEvent event) {
+        return ChestAutomation.INSTANCE.interceptDepositClick(screen, event);
+    }
+
+    public boolean isDepositCancelButtonClick(AbstractContainerScreen<?> screen, MouseButtonEvent event) {
+        return ChestAutomation.INSTANCE.isDepositCancelButtonClick(screen, event);
+    }
+
+    public void cancelDepositMarkingFromButton() { ChestAutomation.INSTANCE.cancelDepositMarkingFromButton(); }
+
+    public void inventoryScreenRemoved() { ChestAutomation.INSTANCE.inventoryScreenRemoved(); }
+
+    boolean hasInventoryJob() { return job != null; }
+
+    java.util.Set<Integer> reservationsForChestTools(Minecraft mc) {
+        var reserved = new java.util.HashSet<Integer>();
+        for (int slot = InventoryPlanner.FIRST_SLOT; slot <= InventoryPlanner.LAST_SLOT; slot++)
+            if (reservations.isReserved(slot, mc)) reserved.add(slot);
+        return reserved;
     }
 
     /** Returns the remembered item for rendering a marker, or EMPTY for ordinary slots. */

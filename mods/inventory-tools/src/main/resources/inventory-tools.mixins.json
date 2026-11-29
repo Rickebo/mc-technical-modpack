@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.rickebo.inventorytools.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["ClientPacketListenerMixin", "InventoryScreenMixin", "AbstractContainerScreenMixin", "ScreenAccessor", "AbstractContainerScreenAccessor"],
+  "client": ["ClientPacketListenerMixin", "InventoryScreenMixin", "AbstractContainerScreenMixin", "ScreenAccessor", "AbstractContainerScreenAccessor", "BiomeManagerAccessor"],
   "injectors": {"defaultRequire": 1}
 }

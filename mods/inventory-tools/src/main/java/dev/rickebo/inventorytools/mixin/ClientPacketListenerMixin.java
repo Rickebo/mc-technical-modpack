@@ -19,7 +19,7 @@ public abstract class ClientPacketListenerMixin {
 
     @Inject(method = "handleContainerContent", at = @At("TAIL"))
     private void inventorytools$contentUpdated(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
-        InventoryTools.INSTANCE.onServerInventorySync();
+        InventoryTools.INSTANCE.onServerInventoryContent(packet);
     }
 
     @Inject(method = "handleSetCursorItem", at = @At("TAIL"))

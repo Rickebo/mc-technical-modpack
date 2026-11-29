@@ -3,7 +3,7 @@
   "id": "inventory_tools",
   "version": "${version}",
   "name": "Inventory Tools",
-  "description": "Server-authoritative inventory sorting and compatible stack consolidation.",
+  "description": "Client-side chest category sorting, deposits, and inventory stack consolidation.",
   "authors": ["Rickebo"],
   "environment": "client",
   "entrypoints": {"client": ["dev.rickebo.inventorytools.InventoryTools"]},
