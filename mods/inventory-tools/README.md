@@ -22,7 +22,8 @@ fit safely, the sort stops without changing inventory.
 Open a single or double chest and click the small **Sort** button at the top
 right of its window to sort and combine the chest's contents. Chest sorting is
 manual. Autosort affects only your main inventory, including while this chest
-window is open; it never rearranges the chest. Sorting never transfers items
+window is open. It also works while your inventory, shulker boxes, hoppers,
+or other standard container screens are open. It never rearranges the container. Sorting never transfers items
 between the two regions. The button also works with the standard chest-style menus used by ender chests and barrels.
 Closing the chest or receiving a server correction cancels remaining work.
 Specialized menus such as furnaces and shulker boxes do not get a chest-sort
@@ -35,7 +36,7 @@ and crafting result remain untouched. Autosort runs while playing or with a
 standard chest-style window open, including
 after shift-clicking items in either direction. It waits for an empty cursor,
 released Shift/mouse buttons, and the configured quiet period after clicks or
-drags. Other menus and screens defer sorting until they close. Hotbar placement
+drags. Screens without a complete, recognized main-inventory region defer sorting until they close. Hotbar placement
 from your own vanilla transfers is respected; sorting never reorders the hotbar.
 
 Each operation uses vanilla container-click prediction and server packets. The
