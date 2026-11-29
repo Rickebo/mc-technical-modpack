@@ -34,6 +34,7 @@ public final class InventoryTools implements ClientModInitializer {
     private Job job;
     private long tick;
     private List<InventoryPlanner.Stack> observed;
+    private AbstractContainerMenu observedMenu;
     private long autoSortAt = -1;
     private long lastInteractionTick = -1000;
     private final InventoryReservations reservations = new InventoryReservations();
@@ -72,7 +73,7 @@ public final class InventoryTools implements ClientModInitializer {
             tell("Inventory sort is already running.");
             return;
         }
-        if (!canSort(mc, false)) {
+        if (!canSort(mc)) {
             tell("Sort needs your inventory or a chest, with an empty cursor.");
             return;
         }
@@ -90,7 +91,7 @@ public final class InventoryTools implements ClientModInitializer {
     /** Called by the inventory-screen button. */
     public void sortFromInventoryScreen() {
         Minecraft mc = Minecraft.getInstance();
-        if (!(mc.gui.screen() instanceof InventoryScreen) || !canSort(mc, false)) {
+        if (!(mc.gui.screen() instanceof InventoryScreen) || !canSort(mc)) {
             tell("Sort is available in your player inventory only.");
             return;
         }
@@ -118,7 +119,7 @@ public final class InventoryTools implements ClientModInitializer {
     }
 
     private boolean interactionBusy(Minecraft mc) {
-        if (!(mc.gui.screen() instanceof ContainerScreen || mc.gui.screen() instanceof InventoryScreen)) return false;
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?>)) return false;
         return tick - lastInteractionTick < config.debounceTicks || mc.mouseHandler.isLeftPressed()
                 || mc.mouseHandler.isRightPressed() || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
                 || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT)
@@ -137,10 +138,15 @@ public final class InventoryTools implements ClientModInitializer {
             if (job != null) job.cancelRequested = true;
             job = null;
             observed = null;
+            observedMenu = null;
             autoSortAt = -1;
             return;
         }
         reservations.refreshContext(mc);
+        if (observedMenu != mc.player.containerMenu) {
+            observedMenu = mc.player.containerMenu;
+            if (config.autoSort) autoSortAt = tick + config.debounceTicks;
+        }
 
         if (job != null) {
             tickJob(mc);
@@ -156,7 +162,7 @@ public final class InventoryTools implements ClientModInitializer {
             if (config.autoSort) autoSortAt = tick + config.debounceTicks;
         }
 
-        if (!config.autoSort || interactionBusy(mc) || !canSort(mc, true)) return;
+        if (!config.autoSort || interactionBusy(mc) || !canSort(mc)) return;
         if (autoSortAt >= 0 && tick >= autoSortAt) {
             autoSortAt = -1;
             startSort(mc, "inventory autosort", true, false);
@@ -208,8 +214,7 @@ public final class InventoryTools implements ClientModInitializer {
 
     private void startSort(Minecraft mc, String origin, boolean automatic, boolean chest) {
         var menu = mc.player.containerMenu;
-        int firstSlot = chest ? 0 : menu instanceof ChestMenu storage
-                ? storage.getRowCount() * 9 : InventoryPlanner.FIRST_SLOT;
+        int firstSlot = chest ? 0 : playerStorageStart(mc);
         int slotCount = chest ? ((ChestMenu) menu).getRowCount() * 9 : InventoryPlanner.SLOT_COUNT;
         List<InventoryPlanner.Stack> start = snapshot(menu, firstSlot, slotCount);
         InventoryPlanner.Plan plan;
@@ -271,23 +276,39 @@ public final class InventoryTools implements ClientModInitializer {
         tell("Sort stopped; place the remaining cursor stack manually.");
     }
 
-    private boolean canSort(Minecraft mc, boolean automatic) {
+    private boolean canSort(Minecraft mc) {
         if (mc.player == null || mc.gameMode == null || mc.gameMode.isSpectator()
                 || !mc.player.containerMenu.getCarried().isEmpty()) return false;
+        return playerStorageStart(mc) >= 0 && isPlayerStorageScreen(mc);
+    }
+
+    /** Locate the real player slots rather than assuming a particular container layout. */
+    private static int playerStorageStart(Minecraft mc) {
+        var menu = mc.player.containerMenu;
+        for (int first = 0; first + InventoryPlanner.SLOT_COUNT <= menu.slots.size(); first++) {
+            Slot slot = menu.slots.get(first);
+            if (slot.container != mc.player.getInventory() || slot.getContainerSlot() != InventoryPlanner.FIRST_SLOT) continue;
+            for (int offset = 0; offset < InventoryPlanner.SLOT_COUNT; offset++) {
+                Slot next = menu.slots.get(first + offset);
+                if (next.container != mc.player.getInventory()
+                        || next.getContainerSlot() != InventoryPlanner.FIRST_SLOT + offset) return -1;
+            }
+            return first;
+        }
+        return -1;
+    }
+
+    private static boolean isPlayerStorageScreen(Minecraft mc) {
         var screen = mc.gui.screen();
-        if (screen instanceof ContainerScreen && mc.player.containerMenu instanceof ChestMenu) return true;
-        if (mc.player.containerMenu != mc.player.inventoryMenu) return false;
-        return automatic ? screen == null : screen == null || screen instanceof InventoryScreen;
+        return screen == null ? mc.player.containerMenu == mc.player.inventoryMenu
+                : screen instanceof AbstractContainerScreen<?> container
+                    && container.getMenu() == mc.player.containerMenu;
     }
 
     private boolean isExpectedMenu(Minecraft mc, Job current, boolean allowCursor) {
         if (mc.player == null || mc.gameMode == null || mc.gameMode.isSpectator()
                 || mc.player.containerMenu != current.menu) return false;
-        var screen = mc.gui.screen();
-        if (current.menu instanceof ChestMenu) {
-            if (!(screen instanceof ContainerScreen chestScreen) || chestScreen.getMenu() != current.menu) return false;
-        } else if (current.menu != mc.player.inventoryMenu ||
-                (current.automatic ? screen != null : screen != null && !(screen instanceof InventoryScreen))) return false;
+        if (!isPlayerStorageScreen(mc) || (!current.chest && playerStorageStart(mc) != current.firstSlot)) return false;
         return allowCursor || current.menu.getCarried().isEmpty() || current.ownsCursor;
     }
 
@@ -332,9 +353,7 @@ public final class InventoryTools implements ClientModInitializer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return false;
         var menu = screen.getMenu();
-        boolean playerInventoryScreen = screen instanceof InventoryScreen && menu == mc.player.inventoryMenu;
-        boolean chestScreen = screen instanceof ContainerScreen && menu instanceof ChestMenu;
-        if (!playerInventoryScreen && !chestScreen) return false;
+        if (menu != mc.player.containerMenu || playerStorageStart(mc) < 0) return false;
 
         int left = ((dev.rickebo.inventorytools.mixin.AbstractContainerScreenAccessor) screen).inventorytools$leftPos();
         int top = ((dev.rickebo.inventorytools.mixin.AbstractContainerScreenAccessor) screen).inventorytools$topPos();
@@ -391,10 +410,9 @@ public final class InventoryTools implements ClientModInitializer {
 
     private boolean isPlayerStorageSlot(AbstractContainerScreen<?> screen, Slot slot, Minecraft mc) {
         if (mc.player == null || mc.level == null || slot.container != mc.player.getInventory()) return false;
-        boolean playerInventoryScreen = screen instanceof InventoryScreen && screen.getMenu() == mc.player.inventoryMenu;
-        boolean chestScreen = screen instanceof ContainerScreen && screen.getMenu() instanceof ChestMenu;
         int slotIndex = slot.getContainerSlot();
-        return (playerInventoryScreen || chestScreen) && slotIndex >= InventoryPlanner.FIRST_SLOT
+        return screen.getMenu() == mc.player.containerMenu && playerStorageStart(mc) >= 0
+                && slotIndex >= InventoryPlanner.FIRST_SLOT
                 && slotIndex <= InventoryPlanner.LAST_SLOT && reservations.isReserved(slotIndex, mc);
     }
 

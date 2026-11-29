@@ -165,6 +165,50 @@ public final class InventoryGameTest implements FabricClientGameTest {
             connection.waitForClientboundPackets();
             context.waitFor(mc -> mc.gui.screen() == null, 80);
 
+            // The same player storage must stay sorted under non-chest container screens.
+            for (int containerSize : new int[] {0, 27, 5}) {
+                SimpleContainer shulker = new SimpleContainer(Math.max(1, containerSize));
+                shulker.setItem(0, new ItemStack(Items.DIAMOND, 7));
+                server.runOnServer(s -> {
+                    var player = connection.getServerPlayer();
+                    clearMain(player.getInventory());
+                    player.getInventory().setItem(22, new ItemStack(Items.DIRT, 2));
+                    player.getInventory().setItem(23, new ItemStack(Items.DIRT, 3));
+                    player.getInventory().setItem(24, new ItemStack(Items.STONE, 4));
+                    if (containerSize == 0) player.inventoryMenu.broadcastChanges();
+                    else player.openMenu(new SimpleMenuProvider(
+                            (id, inventory, owner) -> containerSize == 27
+                                    ? new net.minecraft.world.inventory.ShulkerBoxMenu(id, inventory, shulker)
+                                    : new net.minecraft.world.inventory.HopperMenu(id, inventory, shulker),
+                            Component.literal("Inventory Tools test shulker")));
+                });
+                connection.waitForClientboundPackets();
+                if (containerSize == 0) context.runOnClient(mc -> mc.gui.setScreen(new InventoryScreen(mc.player)));
+                context.waitFor(mc -> mc.gui.screen() instanceof AbstractContainerScreen<?> screen
+                        && screen.getMenu() == mc.player.containerMenu
+                        && (containerSize == 0 || mc.player.containerMenu != mc.player.inventoryMenu), 80);
+                context.waitFor(mc -> isSingleAt(mc.player.getInventory().getItem(20), Items.DIRT, 4)
+                        && isSingleAt(mc.player.getInventory().getItem(21), Items.DIRT, 1)
+                        && isSingleAt(mc.player.getInventory().getItem(24), Items.STONE, 4)
+                        && mc.player.containerMenu.getCarried().isEmpty(), 100);
+                connection.waitForServerboundPackets();
+                server.runOnServer(s -> {
+                    var inventory = connection.getServerPlayer().getInventory();
+                    if (!isSingleAt(inventory.getItem(20), Items.DIRT, 4)
+                            || !isSingleAt(inventory.getItem(21), Items.DIRT, 1)
+                            || !isSingleAt(inventory.getItem(24), Items.STONE, 4)
+                            || sum(inventory, Items.DIRT) != 5 || sum(inventory, Items.STONE) != 4)
+                        throw new AssertionError("Container-open autosort did not persist on the server");
+                    if (!isSingleAt(shulker.getItem(0), Items.DIAMOND, 7))
+                        throw new AssertionError("Player autosort modified container contents");
+                    for (int i = 1; i < shulker.getContainerSize(); i++)
+                        if (!shulker.getItem(i).isEmpty()) throw new AssertionError("Player autosort filled a container slot");
+                    connection.getServerPlayer().closeContainer();
+                });
+                connection.waitForClientboundPackets();
+                context.waitFor(mc -> mc.gui.screen() == null, 80);
+            }
+
             server.runOnServer(s -> {
                 clearMain(connection.getServerPlayer().getInventory());
                 connection.getServerPlayer().inventoryMenu.broadcastChanges();
