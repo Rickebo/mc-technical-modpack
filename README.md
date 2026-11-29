@@ -33,10 +33,10 @@ Use a fresh `mods/` directory when upgrading. Minecraft and Fabric Loader are in
 
 Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling,
 Tweakeroo, Carpet, MiniHUD, MaLiLib, Xaero's Minimap, Xaero's World Map,
-Distant Horizons, Litematica, and three mods built in this repository:
+Distant Horizons, Litematica, and four mods built in this repository:
 [Auto Tool Switch](mods/auto-tool-switch/README.md),
-[Inventory Tools](mods/inventory-tools/README.md), and
-[Mob Utils](mods/mob-utils/README.md). Auto Tool Switch and Inventory Tools run
+[Inventory Tools](mods/inventory-tools/README.md), [Mob Utils](mods/mob-utils/README.md), and
+[Audio Utils](mods/audio-utils/README.md). Auto Tool Switch, Inventory Tools, and Audio Utils run
 on the client. Mob Utils also provides a Fabric server component for permitted
 villager-trade edits; install its standalone jar and Fabric API on that server.
 See the module READMEs for controls and commands.
@@ -98,8 +98,9 @@ worlds, accounts, server lists, or machine-specific launcher configuration.
 
 ## Add a custom mod
 
-`mods/auto-tool-switch/`, `mods/inventory-tools/`, and `mods/mob-utils/` are
-independent custom mods. Mob Utils uses one jar on both client and server.
+`mods/auto-tool-switch/`, `mods/inventory-tools/`, `mods/mob-utils/`, and
+`mods/audio-utils/` are independent custom mods. Mob Utils uses one jar on both
+client and server.
 The [initial tool-switch review](docs/auto-tool-switch/initial-review.md) records
 the selection policy, source findings, edge cases, and implementation test plan.
 

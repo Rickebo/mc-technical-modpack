@@ -1,0 +1,178 @@
+package dev.rickebo.audioutils;
+
+import com.google.gson.JsonObject;
+import fi.dy.masa.malilib.config.ConfigManager;
+import fi.dy.masa.malilib.config.IConfigBase;
+import fi.dy.masa.malilib.config.IConfigHandler;
+import fi.dy.masa.malilib.config.options.ConfigBoolean;
+import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
+import fi.dy.masa.malilib.config.options.ConfigHotkey;
+import fi.dy.masa.malilib.event.InputEventHandler;
+import fi.dy.masa.malilib.gui.GuiBase;
+import fi.dy.masa.malilib.hotkeys.IHotkey;
+import fi.dy.masa.malilib.hotkeys.IKeybindManager;
+import fi.dy.masa.malilib.hotkeys.IKeybindProvider;
+import fi.dy.masa.malilib.hotkeys.KeyAction;
+import fi.dy.masa.malilib.hotkeys.KeybindSettings;
+import fi.dy.masa.malilib.registry.Registry;
+import fi.dy.masa.malilib.util.data.ModInfo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+
+/** MaLiLib settings and searchable per-entity toggles. */
+public final class GuiSettings {
+    private static final String PREFIX = "audio_utils.config";
+    public static final ConfigBooleanHotkeyed ENABLED = new ConfigBooleanHotkeyed("enabled", true, "NONE", "").apply(PREFIX);
+    public static final ConfigHotkey OPEN = new ConfigHotkey("openConfigGui", "V,A",
+            KeybindSettings.create(KeybindSettings.Context.ANY, KeyAction.PRESS, false, true, false, true)).apply(PREFIX);
+    private static final Map<String, ConfigBoolean> ENTITY_OPTIONS = new TreeMap<>();
+    private static List<IConfigBase> entityRows = List.of();
+    private static boolean refreshing;
+    private static boolean initialized;
+
+    private GuiSettings() { }
+
+    public static List<IConfigBase> general() { return List.of(ENABLED); }
+
+    public static List<IConfigBase> entities() {
+        rebuildEntityRows();
+        return entityRows;
+    }
+
+    static boolean hasEntityToggle(String id) {
+        rebuildEntityRows();
+        return ENTITY_OPTIONS.containsKey(id);
+    }
+
+    static String entityToggleName(String id) {
+        rebuildEntityRows();
+        ConfigBoolean option = ENTITY_OPTIONS.get(id);
+        if (option == null) throw new IllegalArgumentException("No entity sound row for " + id);
+        return option.getName();
+    }
+
+    static boolean entitySoundEnabled(String id) {
+        rebuildEntityRows();
+        ConfigBoolean option = ENTITY_OPTIONS.get(id);
+        if (option == null) throw new IllegalArgumentException("No entity sound row for " + id);
+        return option.getBooleanValue();
+    }
+
+    public static List<IHotkey> hotkeys() { return List.of(OPEN, ENABLED); }
+
+    public static List<IConfigBase> hotkeyRows() { return hotkeys().stream().map(key -> (IConfigBase) key).toList(); }
+
+    public static void initialize() {
+        if (initialized) return;
+        ENABLED.setValueChangeCallback(option -> {
+            if (refreshing) return;
+            AudioUtilsClient.config.enabled = option.getBooleanValue();
+            AudioUtilsClient.config.save();
+            if (option.getBooleanValue()) AudioSoundFilter.stopMutedActiveSounds();
+        });
+        ENABLED.getKeybind().setCallback((action, key) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof AudioConfigScreen) return false;
+            if (action == KeyAction.RELEASE && key.getSettings().getActivateOn() == KeyAction.BOTH) return false;
+            AudioUtilsClient.config.enabled = !AudioUtilsClient.config.enabled;
+            refresh();
+            AudioUtilsClient.config.save();
+            if (AudioUtilsClient.config.enabled) AudioSoundFilter.stopMutedActiveSounds();
+            return true;
+        });
+        OPEN.getKeybind().setCallback((action, key) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof AudioConfigScreen) return false;
+            if (action == KeyAction.RELEASE && key.getSettings().getActivateOn() == KeyAction.BOTH) return false;
+            open();
+            return true;
+        });
+        ConfigManager.getInstance().registerConfigHandler("audio_utils", new IConfigHandler() {
+            @Override public void load() {
+                AudioUtilsClient.config = AudioConfig.load();
+                readHotkeys();
+                refresh();
+            }
+            @Override public void save() { AudioUtilsClient.config.save(); }
+        });
+        Registry.CONFIG_SCREEN.registerConfigScreenFactory(new ModInfo(
+                "audio_utils", "Audio Utils", AudioConfigScreen::new));
+        InputEventHandler.getKeybindManager().registerKeybindProvider(new IKeybindProvider() {
+            @Override public void addKeysToMap(IKeybindManager manager) {
+                hotkeys().forEach(key -> manager.addKeybindToMap(key.getKeybind()));
+            }
+            @Override public void addHotkeys(IKeybindManager manager) {
+                manager.addHotkeysForCategory("Audio Utils", "audio_utils.hotkeys.category", hotkeys());
+            }
+        });
+        readHotkeys();
+        InputEventHandler.getKeybindManager().updateUsedKeys();
+        refresh();
+        initialized = true;
+    }
+
+    public static void refresh() {
+        if (!initialized && AudioUtilsClient.config == null) return;
+        refreshing = true;
+        try {
+            ENABLED.setBooleanValue(AudioUtilsClient.config.enabled);
+            for (var entry : ENTITY_OPTIONS.entrySet())
+                entry.getValue().setBooleanValue(!AudioUtilsClient.config.isMuted(entry.getKey()));
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    public static void open() { GuiBase.openGui(new AudioConfigScreen()); }
+
+    static void storeHotkeys(AudioConfig config) {
+        if (config.hotkeys == null) config.hotkeys = new JsonObject();
+        config.hotkeys.addProperty("openConfigGui", OPEN.getKeybind().getStringValue());
+        config.hotkeys.addProperty("enabled", ENABLED.getKeybind().getStringValue());
+    }
+
+    static void readHotkeys() {
+        JsonObject stored = AudioUtilsClient.config.hotkeys;
+        setKey(OPEN, stored, "openConfigGui", "V,A");
+        setKey(ENABLED, stored, "enabled", "NONE");
+    }
+
+    private static void setKey(ConfigHotkey option, JsonObject stored, String name, String fallback) {
+        option.getKeybind().setValueFromString(stored != null && stored.has(name)
+                ? stored.get(name).getAsString() : fallback);
+    }
+
+    private static void setKey(ConfigBooleanHotkeyed option, JsonObject stored, String name, String fallback) {
+        option.getKeybind().setValueFromString(stored != null && stored.has(name)
+                ? stored.get(name).getAsString() : fallback);
+    }
+
+    private static void rebuildEntityRows() {
+        ENTITY_OPTIONS.clear();
+        var rows = new ArrayList<IConfigBase>();
+        for (var type : MobTypeCatalog.all()) {
+            String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+            String name = Component.translatable(type.getDescriptionId()).getString();
+            ConfigBoolean option = new ConfigBoolean("sound_" + id.replace(':', '_').replace('.', '_'),
+                    !AudioUtilsClient.config.isMuted(id), "").apply(PREFIX)
+                    .translatedName(name + " (" + id + ")");
+            option.setValueChangeCallback(changed -> {
+                if (refreshing) return;
+                if (changed.getBooleanValue()) {
+                    AudioUtilsClient.config.mutedEntityTypes.removeIf(id::equals);
+                } else {
+                    if (!AudioUtilsClient.config.mutedEntityTypes.contains(id))
+                        AudioUtilsClient.config.mutedEntityTypes.add(id);
+                }
+                AudioUtilsClient.config.save();
+                if (!changed.getBooleanValue()) AudioSoundFilter.stopMutedActiveSounds();
+            });
+            ENTITY_OPTIONS.put(id, option);
+            rows.add(option);
+        }
+        entityRows = List.copyOf(rows);
+    }
+}

@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 module=${1:?Usage: scripts/test-client.sh MODULE [GRADLE_ARGS...]}
 case "$module" in
-  auto-tool-switch|inventory-tools|mob-utils) ;;
+  auto-tool-switch|inventory-tools|mob-utils|audio-utils) ;;
   *) echo "Unknown client test module: $module" >&2; exit 2 ;;
 esac
 shift

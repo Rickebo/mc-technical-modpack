@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "dev.rickebo.audioutils.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AudioSoundEngineMixin",
+    "AbstractTickableSoundAccessor",
+    "SoundManagerAccessor",
+    "SoundEngineAccessor",
+    "EntityBoundSoundAccessor",
+    "RidingEntitySoundAccessor",
+    "BeeSoundAccessor",
+    "GuardianSoundAccessor",
+    "SnifferSoundAccessor",
+    "MinecartSoundAccessor",
+    "RidingMinecartSoundAccessor"
+  ],
+  "injectors": {"defaultRequire": 1}
+}
