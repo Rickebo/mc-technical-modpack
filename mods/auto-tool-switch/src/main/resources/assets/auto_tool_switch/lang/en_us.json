@@ -48,14 +48,19 @@
   "auto_tool_switch.config.comment.dropPreference": "Dynamic follows your manual preference per tool type. Prefer Silk Touch / Prefer Fortune apply globally. Block overrides take precedence. If no safe matching option exists, Dynamic behavior is retained.",
   "auto_tool_switch.config.name.fortuneOverrides": "Prefer Fortune for blocks",
   "auto_tool_switch.config.prettyName.fortuneOverrides": "Prefer Fortune for blocks",
-  "auto_tool_switch.config.comment.fortuneOverrides": "Exact block IDs, one per line. Common overworld and nether ores are included by default. Prefers the highest available safe Fortune level and normal drops over Silk Touch. Silk overrides win if a block is in both lists.",
+  "auto_tool_switch.config.comment.fortuneOverrides": "Exact block IDs, one per line. Common overworld and nether ores are included by default. Each configured block has separate Fortune and Silk Touch enable toggles below; disabling an override keeps its stored rule so it can be re-enabled.",
   "auto_tool_switch.config.name.silkOverrides": "Prefer Silk Touch for blocks",
   "auto_tool_switch.config.prettyName.silkOverrides": "Prefer Silk Touch for blocks",
-  "auto_tool_switch.config.comment.silkOverrides": "Exact block IDs, one per line. Empty by default. These exceptions take precedence over Fortune overrides and the global preference. Example: minecraft:diamond_ore.",
+  "auto_tool_switch.config.comment.silkOverrides": "Exact block IDs, one per line. Empty by default. Each configured block has separate Fortune and Silk Touch enable toggles below; Silk takes priority over Fortune when both are enabled.",
   "auto_tool_switch.preference.dynamic": "Dynamic",
   "auto_tool_switch.preference.silk_touch": "Prefer Silk Touch",
   "auto_tool_switch.preference.fortune": "Prefer Fortune",
   "auto_tool_switch.config.name.ignoreFortuneOnLeaves": "Ignore Fortune for leaves",
   "auto_tool_switch.config.prettyName.ignoreFortuneOnLeaves": "Ignore Fortune for leaves",
-  "auto_tool_switch.config.comment.ignoreFortuneOnLeaves": "In Dynamic mode, choose faster suitable tools for leaves even if the held tool has Fortune. Enabled by default. Silk Touch and shears drop behavior remain respected. Explicit Silk/Fortune block overrides and global preferences take precedence. Turn off to preserve Fortune-dependent leaf drops."
+  "auto_tool_switch.config.comment.ignoreFortuneOnLeaves": "In Dynamic mode, choose faster suitable tools for leaves even if the held tool has Fortune. Enabled by default. Silk Touch and shears drop behavior remain respected. Explicit Silk/Fortune block overrides and global preferences take precedence. Turn off to preserve Fortune-dependent leaf drops.",
+  "auto_tool_switch.config.name.autoBoat": "Auto Boat",
+  "auto_tool_switch.config.prettyName.autoBoat": "Auto Boat",
+  "auto_tool_switch.config.comment.autoBoat": "In Survival and Adventure, right-click water to place and board a native boat. Uses a boat from your hotbar first, or safely borrows one from your main inventory. Creative mode keeps vanilla boat behavior.",
+  "auto_tool_switch.auto_boat.inventory_timeout": "Auto Boat stopped waiting for server inventory confirmation. Check your inventory before trying again.",
+  "auto_tool_switch.auto_boat.inventory_changed": "Auto Boat stopped because your inventory changed while placing a boat. Check your inventory before continuing."
 }

@@ -22,9 +22,13 @@ public enum DropPreference implements IConfigOptionListEntry {
 
     public static DropPreference forBlock(ToolConfig config, BlockState state) {
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        return forBlockId(config, id);
+    }
+
+    static DropPreference forBlockId(ToolConfig config, String id) {
         // A Silk exception can override an ore still present in the default Fortune list.
-        if (matches(config.silkOverrides, id)) return SILK_TOUCH;
-        if (matches(config.fortuneOverrides, id)) return FORTUNE;
+        if (matches(config.silkOverrides, id) && !matches(config.disabledSilkOverrides, id)) return SILK_TOUCH;
+        if (matches(config.fortuneOverrides, id) && !matches(config.disabledFortuneOverrides, id)) return FORTUNE;
         return config.dropPreference;
     }
 

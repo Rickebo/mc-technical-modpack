@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.rickebo.autotool.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["GameModeAccess", "InventoryMixin"],
+  "client": ["GameModeAccess", "InventoryMixin", "BoatInventorySyncMixin"],
   "injectors": {"defaultRequire": 1}
 }

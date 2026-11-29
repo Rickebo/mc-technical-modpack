@@ -21,6 +21,7 @@ import fi.dy.masa.malilib.hotkeys.KeybindSettings;
 import fi.dy.masa.malilib.registry.Registry;
 import fi.dy.masa.malilib.util.data.ModInfo;
 import java.util.ArrayList;
+import java.util.TreeSet;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -30,6 +31,7 @@ import java.util.stream.IntStream;
 public final class GuiSettings {
     private static final String PREFIX = "auto_tool_switch.config";
     public static final ConfigBooleanHotkeyed ENABLED = toggle("enabled", true);
+    public static final ConfigBooleanHotkeyed AUTO_BOAT = toggle("autoBoat", true);
     public static final ConfigInteger RESERVE = new ConfigInteger("durabilityReserve", 2, 0, 10000).apply(PREFIX);
     public static final ConfigBooleanHotkeyed RESTORE = toggle("restoreOnRelease", true);
     public static final ConfigBooleanHotkeyed DEBUG = toggle("debug", false);
@@ -43,16 +45,19 @@ public final class GuiSettings {
             .mapToObj(slot -> toggle("lockSlot" + slot, false)).toList();
     private static boolean refreshing;
     private static boolean initialized;
+    private static final List<ConfigBooleanHotkeyed> OVERRIDE_TOGGLES = new ArrayList<>();
+    private static final java.util.Map<String, ConfigBooleanHotkeyed> OVERRIDE_OPTIONS = new java.util.HashMap<>();
+    private static List<IConfigBase> overrideRows = List.of();
 
     private static ConfigBooleanHotkeyed toggle(String name, boolean value) {
         return new ConfigBooleanHotkeyed(name, value, "").apply(PREFIX);
     }
 
-    public static List<IConfigBase> general() { return List.of(ENABLED, PREFERENCE, RESERVE, RESTORE, DEBUG); }
-    public static List<IConfigBase> overrides() { return List.of(LEAF_FORTUNE, FORTUNE_BLOCKS, SILK_BLOCKS); }
+    public static List<IConfigBase> general() { return List.of(ENABLED, AUTO_BOAT, PREFERENCE, RESERVE, RESTORE, DEBUG); }
+    public static List<IConfigBase> overrides() { rebuildOverrideRows(); return overrideRows; }
 
     private static List<ConfigBooleanHotkeyed> toggles() {
-        var options = new ArrayList<>(List.of(ENABLED, RESTORE, DEBUG, LEAF_FORTUNE));
+        var options = new ArrayList<>(List.of(ENABLED, AUTO_BOAT, RESTORE, DEBUG, LEAF_FORTUNE));
         options.addAll(LOCKS);
         return options;
     }
@@ -76,6 +81,10 @@ public final class GuiSettings {
             AutoToolSwitch.INSTANCE.reset(true);
             config().enabled = value;
         });
+        bind(AUTO_BOAT, () -> config().autoBoat, value -> {
+            config().autoBoat = value;
+            if (!value) AutoBoatController.INSTANCE.cancel(true);
+        });
         bind(RESTORE, () -> config().restoreOnRelease, value -> config().restoreOnRelease = value);
         bind(DEBUG, () -> config().debug, value -> config().debug = value);
         bind(LEAF_FORTUNE, () -> config().ignoreFortuneOnLeaves, value -> config().ignoreFortuneOnLeaves = value);
@@ -92,10 +101,18 @@ public final class GuiSettings {
             }
         });
         FORTUNE_BLOCKS.setValueChangeCallback(option -> {
-            if (!refreshing) { config().fortuneOverrides = new ArrayList<>(option.getStrings()); config().save(); }
+            if (!refreshing) {
+                config().fortuneOverrides = new ArrayList<>(option.getStrings());
+                rebuildOverrideRows();
+                config().save();
+            }
         });
         SILK_BLOCKS.setValueChangeCallback(option -> {
-            if (!refreshing) { config().silkOverrides = new ArrayList<>(option.getStrings()); config().save(); }
+            if (!refreshing) {
+                config().silkOverrides = new ArrayList<>(option.getStrings());
+                rebuildOverrideRows();
+                config().save();
+            }
         });
         for (int i = 0; i < LOCKS.size(); i++) {
             int slot = i + 1;
@@ -154,6 +171,7 @@ public final class GuiSettings {
         refreshing = true;
         try {
             ENABLED.setBooleanValue(config().enabled);
+            AUTO_BOAT.setBooleanValue(config().autoBoat);
             RESERVE.setIntegerValue(config().durabilityReserve);
             RESTORE.setBooleanValue(config().restoreOnRelease);
             DEBUG.setBooleanValue(config().debug);
@@ -162,7 +180,69 @@ public final class GuiSettings {
             FORTUNE_BLOCKS.setStrings(config().fortuneOverrides);
             SILK_BLOCKS.setStrings(config().silkOverrides);
             for (int i = 0; i < LOCKS.size(); i++) LOCKS.get(i).setBooleanValue(config().lockedSlots.contains(i + 1));
+            for (var option : OVERRIDE_TOGGLES) {
+                String id = optionId(option);
+                boolean fortune = option.getName().startsWith("fortuneOverride");
+                option.setBooleanValue(fortune
+                        ? config().fortuneOverrides.contains(id) && !config().disabledFortuneOverrides.contains(id)
+                        : config().silkOverrides.contains(id) && !config().disabledSilkOverrides.contains(id));
+            }
         } finally { refreshing = false; }
+    }
+
+    private static final java.util.Map<ConfigBooleanHotkeyed, String> OVERRIDE_IDS = new java.util.IdentityHashMap<>();
+
+    private static String optionId(ConfigBooleanHotkeyed option) { return OVERRIDE_IDS.getOrDefault(option, ""); }
+
+    private static void rebuildOverrideRows() {
+        OVERRIDE_TOGGLES.clear();
+        OVERRIDE_OPTIONS.clear();
+        OVERRIDE_IDS.clear();
+        var ids = new TreeSet<String>();
+        ids.addAll(ToolConfig.DEFAULT_FORTUNE_BLOCKS);
+        ids.addAll(config().fortuneOverrides);
+        ids.addAll(config().silkOverrides);
+        var rows = new ArrayList<IConfigBase>();
+        rows.add(LEAF_FORTUNE);
+        rows.add(FORTUNE_BLOCKS);
+        rows.add(SILK_BLOCKS);
+        int row = 0;
+        for (String id : ids) {
+            addOverrideToggle(rows, "fortuneOverride" + row, id, true);
+            addOverrideToggle(rows, "silkOverride" + row, id, false);
+            row++;
+        }
+        overrideRows = List.copyOf(rows);
+    }
+
+    private static void addOverrideToggle(List<IConfigBase> rows, String name, String id, boolean fortune) {
+        var configured = fortune ? config().fortuneOverrides : config().silkOverrides;
+        var disabled = fortune ? config().disabledFortuneOverrides : config().disabledSilkOverrides;
+        String labelId = id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
+        var option = toggle(name, configured.contains(id) && !disabled.contains(id))
+                .translatedName((fortune ? "Fortune: " : "Silk Touch: ") + labelId);
+        OVERRIDE_TOGGLES.add(option);
+        OVERRIDE_IDS.put(option, id);
+        OVERRIDE_OPTIONS.put((fortune ? "fortune:" : "silk:") + id, option);
+        option.setValueChangeCallback(changed -> {
+            if (refreshing) return;
+            var active = fortune ? config().fortuneOverrides : config().silkOverrides;
+            var inactive = fortune ? config().disabledFortuneOverrides : config().disabledSilkOverrides;
+            if (changed.getBooleanValue()) {
+                if (!active.contains(id)) active.add(id);
+                inactive.removeIf(value -> id.equals(value));
+            } else if (active.contains(id) && !inactive.contains(id)) {
+                inactive.add(id);
+            }
+            config().save();
+        });
+        rows.add(option);
+    }
+
+    static String overrideToggleName(String id, boolean fortune) {
+        var option = OVERRIDE_OPTIONS.get((fortune ? "fortune:" : "silk:") + id);
+        if (option == null) throw new IllegalArgumentException("No configured override row for " + id);
+        return option.getName();
     }
 
     public static void readHotkeys() {
