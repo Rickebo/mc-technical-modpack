@@ -49,6 +49,15 @@ instantly breaking dirt and returning to a partially mined stone block still
 selects the pickaxe correctly. Selected-slot updates are sent before mining starts;
 the mod leaves vanilla mining progress and server permission checks intact.
 
+**Auto Boat** is a separate General setting, enabled by default. Right-click
+water with any main-hand item to use a native boat or chest boat from the hotbar;
+if none is there, it can temporarily swap one from the main inventory. It uses
+normal reach and server interaction packets, boards only the boat created by
+that click, then restores the original held item and borrowed slot when the
+server confirms boarding. It pauses while sneaking, a menu or cursor is active,
+or an inventory chest workflow is running. It never creates or drops items.
+Auto Boat runs in Survival and Adventure; Creative mode keeps vanilla boat behavior.
+
 ## Controls
 
 - Press **V+C** to open the native MaLiLib settings screen, including from the

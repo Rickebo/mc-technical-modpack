@@ -41,6 +41,7 @@ public final class AutoToolSwitch implements ClientModInitializer {
     @Override public void onInitializeClient() {
         INSTANCE.config = ToolConfig.load();
         GuiSettings.initialize();
+        AutoBoatController.INSTANCE.initialize();
         AttackBlockCallback.EVENT.register((player, level, hand, pos, face) -> {
             if (level.isClientSide()) INSTANCE.prepare(player, pos);
             return InteractionResult.PASS;
@@ -226,7 +227,7 @@ public final class AutoToolSwitch implements ClientModInitializer {
         return remembered != null ? remembered : DropProfiles.Intent.from(player, player.getInventory().getItem(best));
     }
 
-    private void select(int slot) {
+    void select(int slot) {
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.gameMode == null) return;
         selecting = true;

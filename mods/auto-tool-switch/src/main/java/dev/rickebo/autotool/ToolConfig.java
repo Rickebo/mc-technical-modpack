@@ -21,6 +21,7 @@ public final class ToolConfig {
             "minecraft:emerald_ore", "minecraft:deepslate_emerald_ore",
             "minecraft:nether_gold_ore", "minecraft:nether_quartz_ore");
     public boolean enabled = true;
+    public boolean autoBoat = true;
     public int durabilityReserve = 2;
     public boolean restoreOnRelease = true;
     public boolean debug = false;
@@ -28,6 +29,9 @@ public final class ToolConfig {
     public DropPreference dropPreference = DropPreference.DYNAMIC;
     public List<String> fortuneOverrides = new ArrayList<>(DEFAULT_FORTUNE_BLOCKS);
     public List<String> silkOverrides = new ArrayList<>();
+    /** Disabled IDs remain in the override lists so their settings are preserved and reversible. */
+    public List<String> disabledFortuneOverrides = new ArrayList<>();
+    public List<String> disabledSilkOverrides = new ArrayList<>();
     /** User-facing hotbar numbers, 1 through 9. */
     public List<Integer> lockedSlots = new ArrayList<>();
     /** MaLiLib key combinations/settings; legacy flat settings remain compatible. */
@@ -45,6 +49,8 @@ public final class ToolConfig {
                 if (config.dropPreference == null) config.dropPreference = DropPreference.DYNAMIC;
                 if (config.fortuneOverrides == null) config.fortuneOverrides = new ArrayList<>(DEFAULT_FORTUNE_BLOCKS);
                 if (config.silkOverrides == null) config.silkOverrides = new ArrayList<>();
+                if (config.disabledFortuneOverrides == null) config.disabledFortuneOverrides = new ArrayList<>();
+                if (config.disabledSilkOverrides == null) config.disabledSilkOverrides = new ArrayList<>();
                 config.lockedSlots.removeIf(slot -> slot == null || slot < 1 || slot > 9);
                 return config;
             }

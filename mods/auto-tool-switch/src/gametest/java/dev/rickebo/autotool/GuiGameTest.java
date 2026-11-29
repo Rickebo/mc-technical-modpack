@@ -47,6 +47,12 @@ public final class GuiGameTest implements FabricClientGameTest {
                 if (AutoToolSwitch.INSTANCE.config.dropPreference != DropPreference.DYNAMIC ||
                         !AutoToolSwitch.INSTANCE.config.fortuneOverrides.equals(ToolConfig.DEFAULT_FORTUNE_BLOCKS))
                     throw new AssertionError("legacy config did not get Dynamic and default ores");
+                if (!GuiSettings.AUTO_BOAT.getBooleanValue() || !AutoToolSwitch.INSTANCE.config.autoBoat)
+                    throw new AssertionError("Auto Boat did not default to enabled in the GUI");
+                clickOption((ToolConfigScreen) mc.gui.screen(), "autoBoat", "ConfigButtonBoolean");
+                if (AutoToolSwitch.INSTANCE.config.autoBoat) throw new AssertionError("Auto Boat GUI toggle did not disable it");
+                clickOption((ToolConfigScreen) mc.gui.screen(), "autoBoat", "ConfigButtonBoolean");
+                if (!AutoToolSwitch.INSTANCE.config.autoBoat) throw new AssertionError("Auto Boat GUI toggle did not re-enable it");
                 clickOption((ToolConfigScreen) mc.gui.screen(), "dropPreference", "ConfigButtonOptionList");
                 if (AutoToolSwitch.INSTANCE.config.dropPreference != DropPreference.SILK_TOUCH)
                     throw new AssertionError("GUI preference did not update runtime");
@@ -82,7 +88,26 @@ public final class GuiGameTest implements FabricClientGameTest {
             context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitForScreen(ToolConfigScreen.class);
             context.runOnClient(mc -> {
-                GuiSettings.SILK_BLOCKS.setStrings(List.of("minecraft:diamond_ore"));
+                clickOption((ToolConfigScreen) mc.gui.screen(),
+                        GuiSettings.overrideToggleName("minecraft:coal_ore", true), "ConfigButtonBoolean");
+                if (!AutoToolSwitch.INSTANCE.config.fortuneOverrides.contains("minecraft:coal_ore")
+                        || !AutoToolSwitch.INSTANCE.config.disabledFortuneOverrides.contains("minecraft:coal_ore"))
+                    throw new AssertionError("Disabling an ore override must preserve its configured rule: fortune="
+                            + AutoToolSwitch.INSTANCE.config.fortuneOverrides + ", disabled="
+                            + AutoToolSwitch.INSTANCE.config.disabledFortuneOverrides);
+            });
+            context.runOnClient(mc -> {
+                GuiSettings.SILK_BLOCKS.setStrings(List.of("minecraft:ancient_debris"));
+                clickTab((ToolConfigScreen) mc.gui.screen(), "Hotkeys");
+                clickTab((ToolConfigScreen) mc.gui.screen(), "Overrides");
+                clickOption((ToolConfigScreen) mc.gui.screen(),
+                        GuiSettings.overrideToggleName("minecraft:ancient_debris", false), "ConfigButtonBoolean");
+                if (!AutoToolSwitch.INSTANCE.config.silkOverrides.equals(List.of("minecraft:ancient_debris")))
+                    throw new AssertionError("Per-block Silk override toggle did not enable the configured rule");
+            });
+            context.waitTicks(2);
+            context.takeScreenshot("auto-tool-switch-overrides");
+            context.runOnClient(mc -> {
                 clickTab((ToolConfigScreen) mc.gui.screen(), "Hotkeys");
             });
             context.runOnClient(mc -> clickOption((ToolConfigScreen) mc.gui.screen(), "openConfigGui", "ConfigButtonKeybind"));
@@ -97,7 +122,9 @@ public final class GuiGameTest implements FabricClientGameTest {
             context.waitForScreen(TitleScreen.class);
             context.runOnClient(mc -> {
                 var loaded = ToolConfig.load();
-                if (loaded.dropPreference != DropPreference.SILK_TOUCH || !loaded.silkOverrides.equals(List.of("minecraft:diamond_ore")) ||
+                if (loaded.dropPreference != DropPreference.SILK_TOUCH || !loaded.silkOverrides.equals(List.of("minecraft:ancient_debris")) ||
+                        !loaded.autoBoat || !loaded.fortuneOverrides.contains("minecraft:coal_ore") ||
+                        !loaded.disabledFortuneOverrides.contains("minecraft:coal_ore") ||
                         !loaded.enabled || loaded.durabilityReserve != 11 || loaded.restoreOnRelease ||
                         !loaded.debug || !loaded.lockedSlots.containsAll(List.of(1, 2, 8)))
                     throw new AssertionError("GUI settings did not persist");
