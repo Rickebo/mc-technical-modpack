@@ -101,8 +101,9 @@ def bootstrap_legacy_baseline(repo: Path, revision: str) -> str | None:
         if any(v > tuple(map(int, version.split("."))) and is_ancestor(repo, tagged, commit)
                for v, _, tagged in stable_versions(repo)):
             return None  # A later semantic release is already in this revision's history.
-        subprocess.check_call(["git", "tag", "-a", local_tag, baseline, "-m", LOCAL_BASELINE_MESSAGE],
-                              cwd=repo)
+        subprocess.check_call(["git", "-c", "user.name=Modpack Release", "-c",
+                               "user.email=modpack-release@users.noreply.github.com",
+                               "tag", "-a", local_tag, baseline, "-m", LOCAL_BASELINE_MESSAGE], cwd=repo)
         return local_tag
     elif any(is_ancestor(repo, tagged, commit) for _, _, tagged in stable_versions(repo)):
         return None

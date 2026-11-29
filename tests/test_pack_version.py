@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts.pack_version import (next_pack_version, pack_tag_for_source,
                                   superseding_pack_tag)
@@ -55,6 +56,17 @@ class PackVersionTests(unittest.TestCase):
         self.git("tag", f"pack/v0.1.0-{source[:12]}")
         docs = self.write_commit("docs: explain the release flow")
         self.assertEqual(next_pack_version(self.repo, docs, convco=self.convco), "0.1.1")
+
+    def test_legacy_bootstrap_works_without_any_git_identity_config(self):
+        source = self.git("rev-parse", "HEAD")
+        self.git("tag", f"pack/v0.1.0-{source[:12]}")
+        fix = self.write_commit("fix: change pack")
+        self.git("config", "--unset", "user.name")
+        self.git("config", "--unset", "user.email")
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(next_pack_version(self.repo, fix, convco=self.convco), "0.1.1")
+        self.assertNotIn("pack/v0.1.0", self.git("tag", "--list", "pack/v0.1.0"))
 
     def test_exact_source_and_superseding_semver_tag(self):
         original = self.git("rev-parse", "HEAD")
