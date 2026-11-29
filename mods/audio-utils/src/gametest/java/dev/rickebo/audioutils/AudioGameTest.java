@@ -112,80 +112,100 @@ public final class AudioGameTest implements FabricClientGameTest {
                 verifyAccessorTargets();
             });
 
-            context.runOnClient(mc -> mc.level.playLocalSound(2.5, 80, 0.5, SoundEvents.ENDERMAN_STARE,
-                    SoundSource.HOSTILE, 1.0F, 1.0F, false));
-            context.waitTicks(2);
-            if (AudioSoundFilter.suppressedCount() == 0)
-                throw new AssertionError("direct ClientLevel.playLocalSound did not reach filter; last dispatch="
-                        + AudioSoundFilter.lastDispatch() + " dispatches=" + AudioSoundFilter.dispatchCount());
+            String directStareDispatch = localSound(context, 2.5, 80, 0.5,
+                    SoundEvents.ENDERMAN_STARE, SoundSource.HOSTILE);
+            requireDispatch(directStareDispatch, "minecraft:entity.enderman.stare", SoundSource.HOSTILE, true,
+                    "direct ClientLevel.playLocalSound");
 
+            AtomicReference<String> actualStareDispatch = new AtomicReference<>("none");
             context.runOnClient(mc -> {
                 Enderman local = (Enderman) mc.level.getEntity(endermanId.get());
                 if (local == null) throw new AssertionError("client did not receive Enderman fixture id=" + endermanId.get());
                 if (local.isSilent()) throw new AssertionError("Enderman fixture unexpectedly silent");
                 setLastStareSound(local, local.tickCount - 401);
                 local.playStareSound();
+                actualStareDispatch.set(AudioSoundFilter.lastDispatch());
             });
-            context.waitTicks(2);
-            requireMoreSuppressed(0, "actual Enderman.playStareSound positional dispatch");
+            requireDispatch(actualStareDispatch.get(), "minecraft:entity.enderman.stare", SoundSource.HOSTILE, true,
+                    "actual Enderman.playStareSound positional dispatch");
 
-            // Server entity.playSound dispatches ambient, hurt, death and scream as entity-ID packets.
-            int before = AudioSoundFilter.suppressedCount();
+            // Vanilla sends these entity.playSound events as positional sound packets.
+            SoundEvent[] endermanEvents = {SoundEvents.ENDERMAN_AMBIENT, SoundEvents.ENDERMAN_HURT,
+                    SoundEvents.ENDERMAN_DEATH, SoundEvents.ENDERMAN_SCREAM};
+            int[] beforeEndermanEvents = java.util.Arrays.stream(endermanEvents)
+                    .mapToInt(event -> AudioSoundFilter.eventDispatchCount(
+                            BuiltInRegistries.SOUND_EVENT.getKey(event), SoundSource.HOSTILE, true))
+                    .toArray();
             server.runOnServer(s -> {
                 Enderman enderman = (Enderman) connection.getServerLevel().getEntity(endermanId.get());
-                for (SoundEvent sound : new SoundEvent[]{SoundEvents.ENDERMAN_AMBIENT, SoundEvents.ENDERMAN_HURT,
-                        SoundEvents.ENDERMAN_DEATH, SoundEvents.ENDERMAN_SCREAM})
+                for (SoundEvent sound : endermanEvents)
                     enderman.playSound(sound, 1.0F, 1.0F);
             });
             connection.waitForClientboundPackets();
             context.waitTicks(3);
-            if (AudioSoundFilter.suppressedCount() <= before)
-                throw new AssertionError("entity-bound Enderman sounds did not reach SoundEngine; last dispatch="
-                        + AudioSoundFilter.lastDispatch());
+            for (int index = 0; index < endermanEvents.length; index++) {
+                int current = AudioSoundFilter.eventDispatchCount(
+                        BuiltInRegistries.SOUND_EVENT.getKey(endermanEvents[index]), SoundSource.HOSTILE, true);
+                if (current <= beforeEndermanEvents[index])
+                    throw new AssertionError("server Enderman positional event was not suppressed: "
+                            + BuiltInRegistries.SOUND_EVENT.getKey(endermanEvents[index]) + " last="
+                            + AudioSoundFilter.lastDispatch());
+            }
 
             // Replay the actual stare path after resetting the probe.
-            before = AudioSoundFilter.suppressedCount();
+            actualStareDispatch.set("none");
             context.runOnClient(mc -> {
                 Enderman enderman = (Enderman) mc.level.getEntity(endermanId.get());
                 if (enderman == null) throw new AssertionError("client did not receive Enderman fixture");
                 setLastStareSound(enderman, enderman.tickCount - 401);
                 enderman.playStareSound();
+                actualStareDispatch.set(AudioSoundFilter.lastDispatch());
             });
-            context.waitTicks(2);
-            requireMoreSuppressed(before, "actual Enderman.playStareSound positional dispatch");
+            requireDispatch(actualStareDispatch.get(), "minecraft:entity.enderman.stare", SoundSource.HOSTILE, true,
+                    "replayed Enderman.playStareSound positional dispatch");
 
             // The vanilla teleport method emits at origin and destination, both owned by the Enderman.
-            before = AudioSoundFilter.suppressedCount();
+            int beforeTeleport = AudioSoundFilter.eventDispatchCount(
+                    Identifier.parse("minecraft:entity.enderman.teleport"), SoundSource.HOSTILE, true);
             server.runOnServer(s -> {
                 Enderman enderman = (Enderman) connection.getServerLevel().getEntity(endermanId.get());
                 if (!enderman.teleport(9.5, 80, 0.5)) throw new AssertionError("Enderman fixture could not teleport");
             });
             connection.waitForClientboundPackets();
             context.waitTicks(3);
-            requireMoreSuppressed(before, "actual Enderman teleport origin/destination sounds");
+            if (AudioSoundFilter.eventDispatchCount(Identifier.parse("minecraft:entity.enderman.teleport"),
+                    SoundSource.HOSTILE, true) <= beforeTeleport)
+                throw new AssertionError("actual Enderman teleport event was not suppressed: "
+                        + AudioSoundFilter.lastDispatch());
 
-            // Entity identity wins over the shared Enderman event ID: a cow's sound stays audible.
-            int suppressedBeforeCow = AudioSoundFilter.suppressedCount();
-            int dispatchBeforeCow = AudioSoundFilter.dispatchCount();
-            server.runOnServer(s -> connection.getServerLevel().getEntity(cowId.get())
-                    .playSound(SoundEvents.ENDERMAN_AMBIENT, 1.0F, 1.0F));
-            connection.waitForClientboundPackets();
-            context.waitTicks(2);
-            if (AudioSoundFilter.suppressedCount() != suppressedBeforeCow
-                    || AudioSoundFilter.dispatchCount() <= dispatchBeforeCow)
-                throw new AssertionError("sound from a different entity with a shared event ID was not allowed: before="
-                        + suppressedBeforeCow + "/" + dispatchBeforeCow + " after=" + AudioSoundFilter.suppressedCount()
-                        + "/" + AudioSoundFilter.dispatchCount() + " last=" + AudioSoundFilter.lastDispatch());
+            // Exact entity ownership takes precedence over a matching hostile Enderman event ID.
+            AtomicReference<String> exactEntityDispatch = new AtomicReference<>("none");
+            context.runOnClient(mc -> {
+                Entity mooshroom = mc.level.getEntity(mooshroomId.get());
+                if (mooshroom == null) throw new AssertionError("client did not receive Mooshroom fixture");
+                var sound = new EntityBoundSoundInstance(SoundEvents.ENDERMAN_AMBIENT, SoundSource.HOSTILE,
+                        1.0F, 1.0F, mooshroom, 42L);
+                mc.getSoundManager().play(sound);
+                exactEntityDispatch.set(AudioSoundFilter.lastDispatch());
+                ((dev.rickebo.audioutils.mixin.AbstractTickableSoundAccessor) sound).audioUtils$stop();
+                mc.getSoundManager().stop(sound);
+            });
+            requireDispatch(exactEntityDispatch.get(), "minecraft:entity.enderman.ambient", SoundSource.HOSTILE,
+                    false, "Mooshroom-bound Enderman event");
 
             // Generic positional events identify ordinary mob types from the sound-event prefix.
-            int beforeCommonMobs = AudioSoundFilter.suppressedCount();
+            Identifier zombieAmbient = BuiltInRegistries.SOUND_EVENT.getKey(SoundEvents.ZOMBIE_AMBIENT);
+            Identifier villagerAmbient = BuiltInRegistries.SOUND_EVENT.getKey(SoundEvents.VILLAGER_AMBIENT);
+            int beforeZombie = AudioSoundFilter.eventDispatchCount(zombieAmbient, SoundSource.HOSTILE, true);
+            int beforeVillager = AudioSoundFilter.eventDispatchCount(villagerAmbient, SoundSource.NEUTRAL, true);
             server.runOnServer(s -> {
                 connection.getServerLevel().getEntity(zombieId.get()).playSound(SoundEvents.ZOMBIE_AMBIENT, 1.0F, 1.0F);
                 connection.getServerLevel().getEntity(villagerId.get()).playSound(SoundEvents.VILLAGER_AMBIENT, 1.0F, 1.0F);
             });
             connection.waitForClientboundPackets();
             context.waitTicks(3);
-            if (AudioSoundFilter.suppressedCount() < beforeCommonMobs + 2)
+            if (AudioSoundFilter.eventDispatchCount(zombieAmbient, SoundSource.HOSTILE, true) <= beforeZombie
+                    || AudioSoundFilter.eventDispatchCount(villagerAmbient, SoundSource.NEUTRAL, true) <= beforeVillager)
                 throw new AssertionError("ordinary Zombie and Villager position sounds were not attributed: "
                         + AudioSoundFilter.lastDispatch());
 
@@ -235,18 +255,14 @@ public final class AudioGameTest implements FabricClientGameTest {
                         + mutedCowDispatch);
 
             // Player-owned Enderman teleport audio must remain audible despite its matching ID.
-            int suppressedBeforePlayer = AudioSoundFilter.suppressedCount();
-            int dispatchBeforePlayer = AudioSoundFilter.dispatchCount();
             AtomicReference<String> playerDispatch = new AtomicReference<>("none");
             context.runOnClient(mc -> {
                 mc.level.playSeededSound(mc.player, mc.player,
                         Holder.direct(SoundEvents.ENDERMAN_TELEPORT), SoundSource.PLAYERS, 1.0F, 1.0F, 42L);
                 playerDispatch.set(AudioSoundFilter.lastDispatch());
             });
-            if (AudioSoundFilter.suppressedCount() != suppressedBeforePlayer
-                    || AudioSoundFilter.dispatchCount() <= dispatchBeforePlayer
-                    || !playerDispatch.get().contains("entity.enderman.teleport source=PLAYERS suppressed=false"))
-                throw new AssertionError("player Ender Pearl teleport sound was suppressed: " + playerDispatch.get());
+            requireDispatch(playerDispatch.get(), "minecraft:entity.enderman.teleport", SoundSource.PLAYERS,
+                    false, "player Ender Pearl teleport sound");
 
             // Verify the entity-associated Bee loop can be stopped after its type is muted.
             AtomicReference<BeeFlyingSoundInstance> activeBeeLoop = new AtomicReference<>();
@@ -289,9 +305,11 @@ public final class AudioGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void requireMoreSuppressed(int previous, String label) {
-        int current = AudioSoundFilter.suppressedCount();
-        if (current <= previous) throw new AssertionError(label + " did not reach SoundEngine filter: " + previous + " -> " + current);
+    private static void requireDispatch(String actual, String event, SoundSource source,
+            boolean suppressed, String label) {
+        String expected = event + " source=" + source + " suppressed=" + suppressed;
+        if (!actual.contains(expected))
+            throw new AssertionError(label + " produced the wrong filter dispatch; expected " + expected + ", got " + actual);
     }
 
     private static EntityType<?> entityType(String id) {
@@ -321,10 +339,22 @@ public final class AudioGameTest implements FabricClientGameTest {
         context.runOnClient(mc -> {
             Entity entity = mc.level.getEntity(entityId);
             if (entity == null) throw new AssertionError("missing sound source entity " + entityId);
-            mc.level.playLocalSound(entity.getX(), entity.getY(), entity.getZ(), sound, source, 1.0F, 1.0F, false);
-            dispatch.set(AudioSoundFilter.lastDispatch());
+            dispatch.set(localSoundOnClient(mc, entity.getX(), entity.getY(), entity.getZ(), sound, source));
         });
         return dispatch.get();
+    }
+
+    private static String localSound(ClientGameTestContext context, double x, double y, double z,
+            SoundEvent sound, SoundSource source) {
+        AtomicReference<String> dispatch = new AtomicReference<>("none");
+        context.runOnClient(mc -> dispatch.set(localSoundOnClient(mc, x, y, z, sound, source)));
+        return dispatch.get();
+    }
+
+    private static String localSoundOnClient(net.minecraft.client.Minecraft mc, double x, double y, double z,
+            SoundEvent sound, SoundSource source) {
+        mc.level.playLocalSound(x, y, z, sound, source, 1.0F, 1.0F, false);
+        return AudioSoundFilter.lastDispatch();
     }
 
     private static void setLastStareSound(Enderman enderman, int value) {

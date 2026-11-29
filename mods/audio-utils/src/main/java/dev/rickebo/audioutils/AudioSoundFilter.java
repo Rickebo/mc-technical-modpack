@@ -11,6 +11,8 @@ import dev.rickebo.audioutils.mixin.SnifferSoundAccessor;
 import dev.rickebo.audioutils.mixin.SoundEngineAccessor;
 import dev.rickebo.audioutils.mixin.SoundManagerAccessor;
 import java.util.ArrayList;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.BeeSoundInstance;
@@ -35,7 +37,10 @@ public final class AudioSoundFilter {
     private static volatile boolean testProbeEnabled;
     private static final AtomicInteger DISPATCHES_FOR_TESTS = new AtomicInteger();
     private static final AtomicInteger SUPPRESSED_FOR_TESTS = new AtomicInteger();
+    private static final ConcurrentMap<DispatchKey, AtomicInteger> DISPATCHES_BY_EVENT_FOR_TESTS = new ConcurrentHashMap<>();
     private static volatile String lastDispatchForTests = "none";
+
+    private record DispatchKey(Identifier identifier, SoundSource source, boolean suppressed) { }
 
     private AudioSoundFilter() { }
 
@@ -80,16 +85,24 @@ public final class AudioSoundFilter {
         if (!testProbeEnabled) return;
         DISPATCHES_FOR_TESTS.incrementAndGet();
         if (suppressed) SUPPRESSED_FOR_TESTS.incrementAndGet();
+        DISPATCHES_BY_EVENT_FOR_TESTS.computeIfAbsent(
+                new DispatchKey(sound.getIdentifier(), sound.getSource(), suppressed), ignored -> new AtomicInteger())
+                .incrementAndGet();
         lastDispatchForTests = sound.getIdentifier() + " source=" + sound.getSource() + " suppressed=" + suppressed
                 + " position=" + sound.getX() + "," + sound.getY() + "," + sound.getZ();
     }
     static void enableTestProbe(boolean enabled) { testProbeEnabled = enabled; }
     static int dispatchCount() { return DISPATCHES_FOR_TESTS.get(); }
     static int suppressedCount() { return SUPPRESSED_FOR_TESTS.get(); }
+    static int eventDispatchCount(Identifier identifier, SoundSource source, boolean suppressed) {
+        AtomicInteger count = DISPATCHES_BY_EVENT_FOR_TESTS.get(new DispatchKey(identifier, source, suppressed));
+        return count == null ? 0 : count.get();
+    }
     static String lastDispatch() { return lastDispatchForTests; }
     static void resetTestProbe() {
         DISPATCHES_FOR_TESTS.set(0);
         SUPPRESSED_FOR_TESTS.set(0);
+        DISPATCHES_BY_EVENT_FOR_TESTS.clear();
         lastDispatchForTests = "none";
     }
 
