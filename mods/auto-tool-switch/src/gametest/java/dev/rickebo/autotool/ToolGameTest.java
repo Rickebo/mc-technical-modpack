@@ -219,6 +219,7 @@ public final class ToolGameTest implements FabricClientGameTest {
                     }
                 }
             });
+            verifyFortuneLeaves(context, server, connection);
             if (!FabricLoader.getInstance().isModLoaded("distanthorizons"))
                 verifyInstantDirtTransition(context, server, connection);
             verifyHeldMiningSelection(context, server, connection);
@@ -227,6 +228,102 @@ public final class ToolGameTest implements FabricClientGameTest {
                     ? "Pack selection and Tweakeroo compatibility checks passed; mining packets covered by standalone run."
                     : "Standalone selection, actual loot, manual control, and server mining packet checks passed.");
         }
+    }
+
+    private static void verifyFortuneLeaves(ClientGameTestContext context,
+                                            TestServerContext server, TestServerConnection connection) {
+        setup(context, server, connection, Blocks.OAK_LEAVES.defaultBlockState(),
+                new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHEARS));
+        server.runOnServer(s -> {
+            connection.getServerPlayer().getInventory().getItem(0).enchant(s.registryAccess()
+                    .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FORTUNE), 3);
+            connection.getServerPlayer().inventoryMenu.broadcastChanges();
+        });
+        connection.waitForClientboundPackets();
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var controller = AutoToolSwitch.INSTANCE;
+            controller.config = new ToolConfig();
+            controller.reset(false);
+            mc.player.getInventory().setSelectedSlot(0);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 1,
+                    "default leaf behavior must choose the faster sword despite the held Fortune pick");
+            if (!new com.google.gson.Gson().fromJson("{}", ToolConfig.class).ignoreFortuneOnLeaves)
+                throw new AssertionError("Existing configs missing the leaf option must receive its enabled default");
+            if (!GuiSettings.overrides().contains(GuiSettings.LEAF_FORTUNE))
+                throw new AssertionError("Leaf behavior must be configurable in the Overrides GUI");
+            GuiSettings.refresh();
+            GuiSettings.LEAF_FORTUNE.setBooleanValue(false);
+            if (controller.config.ignoreFortuneOnLeaves || ToolConfig.load().ignoreFortuneOnLeaves)
+                throw new AssertionError("Leaf GUI opt-out did not apply and persist");
+            controller.reset(false);
+            mc.player.getInventory().setSelectedSlot(0);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "leaf opt-out must preserve Fortune");
+            GuiSettings.LEAF_FORTUNE.setBooleanValue(true);
+            controller.config.fortuneOverrides.add("minecraft:oak_leaves");
+            controller.reset(false);
+            mc.player.getInventory().setSelectedSlot(0);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "explicit leaf Fortune override must win");
+            controller.config.fortuneOverrides.remove("minecraft:oak_leaves");
+            controller.config.dropPreference = DropPreference.FORTUNE;
+            controller.reset(false);
+            mc.player.getInventory().setSelectedSlot(0);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "global Fortune preference must remain deliberate");
+            controller.config.dropPreference = DropPreference.DYNAMIC;
+            controller.reset(false);
+            mc.player.getInventory().setSelectedSlot(2);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 2, "held shears must retain leaf-block drops");
+        });
+        server.runOnServer(s -> {
+            var pick = new ItemStack(Items.DIAMOND_PICKAXE);
+            pick.enchant(s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), 1);
+            connection.getServerPlayer().getInventory().setItem(0, pick);
+            connection.getServerPlayer().getInventory().setItem(2, ItemStack.EMPTY);
+            connection.getServerPlayer().inventoryMenu.broadcastChanges();
+        });
+        connection.waitForClientboundPackets();
+        context.runOnClient(mc -> {
+            var controller = AutoToolSwitch.INSTANCE;
+            controller.reset(false);
+            mc.player.getInventory().setSelectedSlot(0);
+            controller.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 0, "Silk Touch leaf-block intent must survive the exception");
+        });
+        for (var leaves : new net.minecraft.world.level.block.Block[] {
+                Blocks.PALE_OAK_LEAVES, Blocks.SPRUCE_LEAVES, Blocks.FLOWERING_AZALEA_LEAVES}) {
+            server.runOnServer(s -> {
+                var pick = new ItemStack(Items.DIAMOND_PICKAXE);
+                pick.enchant(s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FORTUNE), 3);
+                connection.getServerPlayer().getInventory().setItem(0, pick);
+                connection.getServerPlayer().inventoryMenu.broadcastChanges();
+                connection.getServerLevel().setBlock(TARGET, leaves.defaultBlockState(), 3);
+            });
+            connection.waitForClientboundPackets();
+            context.waitFor(mc -> mc.level.getBlockState(TARGET).is(leaves));
+            context.runOnClient(mc -> {
+                AutoToolSwitch.INSTANCE.reset(false);
+                mc.player.getInventory().setSelectedSlot(0);
+                AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+                expectSlot(mc.player.getInventory().getSelectedSlot(), 1, "leaf exception must cover different leaf types");
+            });
+        }
+        server.runOnServer(s -> {
+            connection.getServerPlayer().getInventory().setItem(3, new ItemStack(Items.DIAMOND_HOE));
+            connection.getServerPlayer().inventoryMenu.broadcastChanges();
+        });
+        connection.waitForClientboundPackets();
+        context.runOnClient(mc -> {
+            AutoToolSwitch.INSTANCE.reset(false);
+            mc.player.getInventory().setSelectedSlot(0);
+            AutoToolSwitch.INSTANCE.prepare(mc.player, TARGET);
+            expectSlot(mc.player.getInventory().getSelectedSlot(), 3, "a faster hoe must outrank the sword for leaves");
+            AutoToolSwitch.INSTANCE.reset(false);
+        });
     }
 
     private static void verifyInstantDirtTransition(ClientGameTestContext context,

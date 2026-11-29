@@ -24,6 +24,7 @@ public final class ToolConfig {
     public int durabilityReserve = 2;
     public boolean restoreOnRelease = true;
     public boolean debug = false;
+    public boolean ignoreFortuneOnLeaves = true;
     public DropPreference dropPreference = DropPreference.DYNAMIC;
     public List<String> fortuneOverrides = new ArrayList<>(DEFAULT_FORTUNE_BLOCKS);
     public List<String> silkOverrides = new ArrayList<>();
