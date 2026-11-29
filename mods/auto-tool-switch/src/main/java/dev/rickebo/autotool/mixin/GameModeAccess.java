@@ -10,5 +10,6 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface GameModeAccess {
     @Accessor("isDestroying") boolean autotool$isDestroying();
     @Accessor("destroyBlockPos") BlockPos autotool$destroyBlockPos();
+    @Invoker("sameDestroyTarget") boolean autotool$sameDestroyTarget(BlockPos pos);
     @Invoker("ensureHasSentCarriedItem") void autotool$syncSelectedSlot();
 }

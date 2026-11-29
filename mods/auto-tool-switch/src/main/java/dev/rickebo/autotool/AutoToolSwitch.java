@@ -153,7 +153,9 @@ public final class AutoToolSwitch implements ClientModInitializer {
         }
         if (config.lockedSlots.contains(selected + 1)) return;
         var access = (GameModeAccess) mc.gameMode;
-        if (access.autotool$isDestroying() && pos.equals(access.autotool$destroyBlockPos())) return;
+        // Instant breaks can leave the previous position cached while we hold another tool.
+        // Only keep an ongoing break when vanilla also recognizes the held item as unchanged.
+        if (access.autotool$isDestroying() && access.autotool$sameDestroyTarget(pos)) return;
         var state = mc.level.getBlockState(pos);
         if (state.isAir() || state.getDestroySpeed(mc.level, pos) < 0) return;
         if (intent == null) {
