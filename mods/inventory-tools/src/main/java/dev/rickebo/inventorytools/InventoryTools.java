@@ -42,8 +42,10 @@ public final class InventoryTools implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         INSTANCE.config = InventoryConfig.load();
-        GuiSettings.initialize();
         GuiSettings.readHotkeys();
+        GuiSettings.initialize();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
+                client -> INSTANCE.config.save());
         ClientTickEvents.END_CLIENT_TICK.register(INSTANCE::tick);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> dispatcher.register(
                 literal("inventorytools")

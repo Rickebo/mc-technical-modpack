@@ -43,6 +43,15 @@ public final class InventoryToolsConfigScreen extends GuiConfigsBase {
 
     @Override protected int getConfigWidth() { return 220; }
 
+    @Override public void removed() {
+        // Key capture can change independently of the list's modified flag.
+        setActiveKeybindButton(null);
+        if (getListWidget() != null) getListWidget().applyPendingModifications();
+        InventoryTools.INSTANCE.config.save();
+        InputEventHandler.getKeybindManager().updateUsedKeys();
+        super.removed();
+    }
+
     @Override protected void onSettingsChanged() {
         super.onSettingsChanged();
         InventoryTools.INSTANCE.config.save();

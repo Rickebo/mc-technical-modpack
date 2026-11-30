@@ -23,11 +23,11 @@ import java.util.List;
 public final class GuiSettings {
     private static final String PREFIX = "inventory_tools.config";
     public static final ConfigBooleanHotkeyed AUTO_SORT =
-            new ConfigBooleanHotkeyed("autoSort", false, "R").apply(PREFIX);
+            new ConfigBooleanHotkeyed("autoSort", false, "NONE").apply(PREFIX);
     public static final ConfigInteger DEBOUNCE = new ConfigInteger("debounceTicks", 12, 2, 100).apply(PREFIX);
     public static final ConfigOptionList RESERVATION_MODIFIER = new ConfigOptionList(
             "reservationModifier", ReservationModifier.ALT).apply(PREFIX);
-    public static final ConfigHotkey SORT = new ConfigHotkey("sortNow", "Y", KeybindSettings.DEFAULT).apply(PREFIX);
+    public static final ConfigHotkey SORT = new ConfigHotkey("sortNow", "NONE", KeybindSettings.DEFAULT).apply(PREFIX);
     public static final ConfigHotkey SELECT_CHEST = new ConfigHotkey("selectChest", "NONE", KeybindSettings.DEFAULT).apply(PREFIX);
     public static final ConfigHotkey SORT_CHESTS = new ConfigHotkey("sortSelectedChests", "NONE", KeybindSettings.DEFAULT).apply(PREFIX);
     public static final ConfigHotkey DEPOSIT = new ConfigHotkey("markForDeposit", "NONE", KeybindSettings.DEFAULT).apply(PREFIX);

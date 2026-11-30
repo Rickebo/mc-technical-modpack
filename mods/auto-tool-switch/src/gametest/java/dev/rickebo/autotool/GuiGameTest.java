@@ -49,6 +49,12 @@ public final class GuiGameTest implements FabricClientGameTest {
                     throw new AssertionError("legacy config did not get Dynamic and default ores");
                 if (!GuiSettings.AUTO_BOAT.getBooleanValue() || !AutoToolSwitch.INSTANCE.config.autoBoat)
                     throw new AssertionError("Auto Boat did not default to enabled in the GUI");
+                if (!GuiSettings.AUTO_COMBAT.getBooleanValue() || !AutoToolSwitch.INSTANCE.config.autoCombat)
+                    throw new AssertionError("Auto Combat did not default to enabled in the GUI");
+                clickOption((ToolConfigScreen) mc.gui.screen(), "autoCombat", "ConfigButtonBoolean");
+                if (AutoToolSwitch.INSTANCE.config.autoCombat) throw new AssertionError("Auto Combat GUI toggle did not disable it");
+                clickOption((ToolConfigScreen) mc.gui.screen(), "autoCombat", "ConfigButtonBoolean");
+                if (!AutoToolSwitch.INSTANCE.config.autoCombat) throw new AssertionError("Auto Combat GUI toggle did not re-enable it");
                 clickOption((ToolConfigScreen) mc.gui.screen(), "autoBoat", "ConfigButtonBoolean");
                 if (AutoToolSwitch.INSTANCE.config.autoBoat) throw new AssertionError("Auto Boat GUI toggle did not disable it");
                 clickOption((ToolConfigScreen) mc.gui.screen(), "autoBoat", "ConfigButtonBoolean");
@@ -60,6 +66,8 @@ public final class GuiGameTest implements FabricClientGameTest {
                     throw new AssertionError("untranslated GUI label: " + GuiSettings.RESERVE.getTranslatedName());
                 clickOption((ToolConfigScreen) mc.gui.screen(), "enabled", "ConfigButtonBoolean");
                 if (!AutoToolSwitch.INSTANCE.config.enabled) throw new AssertionError("GUI toggle did not update runtime");
+                if (!"R".equalsIgnoreCase(GuiSettings.ENABLED.getKeybind().getStringValue()))
+                    throw new AssertionError("Master toggle should default to R: " + GuiSettings.ENABLED.getKeybind().getStringValue());
                 var wrapper = (TextFieldWrapper<?>) field(row((ToolConfigScreen) mc.gui.screen(), "durabilityReserve"), "textField");
                 wrapper.textField().setValueWrapper("");
                 wrapper.setFocused(true);
@@ -124,6 +132,7 @@ public final class GuiGameTest implements FabricClientGameTest {
                 var loaded = ToolConfig.load();
                 if (loaded.dropPreference != DropPreference.SILK_TOUCH || !loaded.silkOverrides.equals(List.of("minecraft:ancient_debris")) ||
                         !loaded.autoBoat || !loaded.fortuneOverrides.contains("minecraft:coal_ore") ||
+                        !loaded.autoCombat ||
                         !loaded.disabledFortuneOverrides.contains("minecraft:coal_ore") ||
                         !loaded.enabled || loaded.durabilityReserve != 11 || loaded.restoreOnRelease ||
                         !loaded.debug || !loaded.lockedSlots.containsAll(List.of(1, 2, 8)))
@@ -140,11 +149,53 @@ public final class GuiGameTest implements FabricClientGameTest {
                 key(context, InputConstants.KEY_J);
                 context.runOnClient(mc -> {
                     if (AutoToolSwitch.INSTANCE.config.enabled) throw new AssertionError("rebound toggle hotkey did not run");
+                    if (!overlayMessage(mc).contains("disabled")) throw new AssertionError("Toggle hotkey did not show actionbar feedback");
                 });
                 key(context, InputConstants.KEY_J);
+                context.runOnClient(mc -> {
+                    GuiSettings.ENABLED.getKeybind().setValueFromString("R");
+                    AutoToolSwitch.INSTANCE.config.save();
+                    GuiSettings.readHotkeys();
+                });
+                key(context, InputConstants.KEY_R);
+                context.runOnClient(mc -> {
+                    if (AutoToolSwitch.INSTANCE.config.enabled || !overlayMessage(mc).contains("disabled"))
+                        throw new AssertionError("R did not toggle Auto Tool Switch with actionbar feedback: enabled=" +
+                                AutoToolSwitch.INSTANCE.config.enabled + " overlay=" + overlayMessage(mc) +
+                                " key=" + GuiSettings.ENABLED.getKeybind().getStringValue());
+                });
+                key(context, InputConstants.KEY_R);
+                context.runOnClient(mc -> {
+                    if (!AutoToolSwitch.INSTANCE.config.enabled || !overlayMessage(mc).contains("enabled"))
+                        throw new AssertionError("R did not re-enable Auto Tool Switch with actionbar feedback");
+                });
+                context.getInput().pressKey(options -> options.keyChat);
+                context.getInput().typeChars("/autotool toggle");
+                context.getInput().pressKey(InputConstants.KEY_RETURN);
+                context.waitTicks(2);
+                context.runOnClient(mc -> {
+                    if (AutoToolSwitch.INSTANCE.config.enabled || !overlayMessage(mc).contains("disabled"))
+                        throw new AssertionError("/autotool toggle did not show disabled actionbar feedback");
+                });
+                context.getInput().pressKey(options -> options.keyChat);
+                context.getInput().typeChars("/autotool toggle");
+                context.getInput().pressKey(InputConstants.KEY_RETURN);
+                context.waitTicks(2);
+                context.runOnClient(mc -> {
+                    if (!AutoToolSwitch.INSTANCE.config.enabled || !overlayMessage(mc).contains("enabled"))
+                        throw new AssertionError("/autotool toggle did not show enabled actionbar feedback");
+                });
                 chord(context, InputConstants.KEY_V, InputConstants.KEY_B);
                 context.waitForScreen(ToolConfigScreen.class);
-                context.runOnClient(mc -> clickTab((ToolConfigScreen) mc.gui.screen(), "General"));
+                context.runOnClient(mc -> {
+                    clickTab((ToolConfigScreen) mc.gui.screen(), "General");
+                    clickOption((ToolConfigScreen) mc.gui.screen(), "enabled", "ConfigButtonBoolean");
+                    if (AutoToolSwitch.INSTANCE.config.enabled || !overlayMessage(mc).contains("disabled"))
+                        throw new AssertionError("In-game GUI did not show the disabled toggle actionbar");
+                    clickOption((ToolConfigScreen) mc.gui.screen(), "enabled", "ConfigButtonBoolean");
+                    if (!AutoToolSwitch.INSTANCE.config.enabled || !overlayMessage(mc).contains("enabled"))
+                        throw new AssertionError("In-game GUI did not show the enabled toggle actionbar");
+                });
                 context.waitTicks(2);
                 context.takeScreenshot("auto-tool-switch-general");
                 context.getInput().pressKey(InputConstants.KEY_ESCAPE);
@@ -196,6 +247,11 @@ public final class GuiGameTest implements FabricClientGameTest {
         // pressed-state prelude that MaLiLib normally receives from that pump.
         context.runOnClient(mc -> fi.dy.masa.malilib.hotkeys.KeybindMulti.onKeyInputPre(
                 new net.minecraft.client.input.KeyEvent(key, 0, 0), action));
+    }
+
+    private static String overlayMessage(net.minecraft.client.Minecraft mc) {
+        var message = (net.minecraft.network.chat.Component) field(mc.gui.hud, "overlayMessageString");
+        return message == null ? "" : message.getString();
     }
 
     private static Object field(Object owner, String name) {

@@ -22,6 +22,7 @@ public final class ToolConfig {
             "minecraft:nether_gold_ore", "minecraft:nether_quartz_ore");
     public boolean enabled = true;
     public boolean autoBoat = true;
+    public boolean autoCombat = true;
     public int durabilityReserve = 2;
     public boolean restoreOnRelease = true;
     public boolean debug = false;

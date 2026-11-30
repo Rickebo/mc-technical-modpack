@@ -30,8 +30,9 @@ import java.util.stream.IntStream;
 /** Native MaLiLib controls bound to the existing runtime model and settings file. */
 public final class GuiSettings {
     private static final String PREFIX = "auto_tool_switch.config";
-    public static final ConfigBooleanHotkeyed ENABLED = toggle("enabled", true);
+    public static final ConfigBooleanHotkeyed ENABLED = toggle("enabled", true, "R");
     public static final ConfigBooleanHotkeyed AUTO_BOAT = toggle("autoBoat", true);
+    public static final ConfigBooleanHotkeyed AUTO_COMBAT = toggle("autoCombat", true);
     public static final ConfigInteger RESERVE = new ConfigInteger("durabilityReserve", 2, 0, 10000).apply(PREFIX);
     public static final ConfigBooleanHotkeyed RESTORE = toggle("restoreOnRelease", true);
     public static final ConfigBooleanHotkeyed DEBUG = toggle("debug", false);
@@ -50,14 +51,18 @@ public final class GuiSettings {
     private static List<IConfigBase> overrideRows = List.of();
 
     private static ConfigBooleanHotkeyed toggle(String name, boolean value) {
-        return new ConfigBooleanHotkeyed(name, value, "").apply(PREFIX);
+        return toggle(name, value, "");
     }
 
-    public static List<IConfigBase> general() { return List.of(ENABLED, AUTO_BOAT, PREFERENCE, RESERVE, RESTORE, DEBUG); }
+    private static ConfigBooleanHotkeyed toggle(String name, boolean value, String defaultKey) {
+        return new ConfigBooleanHotkeyed(name, value, defaultKey).apply(PREFIX);
+    }
+
+    public static List<IConfigBase> general() { return List.of(ENABLED, AUTO_BOAT, AUTO_COMBAT, PREFERENCE, RESERVE, RESTORE, DEBUG); }
     public static List<IConfigBase> overrides() { rebuildOverrideRows(); return overrideRows; }
 
     private static List<ConfigBooleanHotkeyed> toggles() {
-        var options = new ArrayList<>(List.of(ENABLED, AUTO_BOAT, RESTORE, DEBUG, LEAF_FORTUNE));
+        var options = new ArrayList<>(List.of(ENABLED, AUTO_BOAT, AUTO_COMBAT, RESTORE, DEBUG, LEAF_FORTUNE));
         options.addAll(LOCKS);
         return options;
     }
@@ -77,14 +82,12 @@ public final class GuiSettings {
     }
 
     public static void initialize() {
-        bind(ENABLED, () -> config().enabled, value -> {
-            AutoToolSwitch.INSTANCE.reset(true);
-            config().enabled = value;
-        });
+        bind(ENABLED, () -> config().enabled, AutoToolSwitch.INSTANCE::setEnabled);
         bind(AUTO_BOAT, () -> config().autoBoat, value -> {
             config().autoBoat = value;
             if (!value) AutoBoatController.INSTANCE.cancel(true);
         });
+        bind(AUTO_COMBAT, () -> config().autoCombat, value -> config().autoCombat = value);
         bind(RESTORE, () -> config().restoreOnRelease, value -> config().restoreOnRelease = value);
         bind(DEBUG, () -> config().debug, value -> config().debug = value);
         bind(LEAF_FORTUNE, () -> config().ignoreFortuneOnLeaves, value -> config().ignoreFortuneOnLeaves = value);
@@ -172,6 +175,7 @@ public final class GuiSettings {
         try {
             ENABLED.setBooleanValue(config().enabled);
             AUTO_BOAT.setBooleanValue(config().autoBoat);
+            AUTO_COMBAT.setBooleanValue(config().autoCombat);
             RESERVE.setIntegerValue(config().durabilityReserve);
             RESTORE.setBooleanValue(config().restoreOnRelease);
             DEBUG.setBooleanValue(config().debug);

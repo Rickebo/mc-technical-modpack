@@ -3,7 +3,7 @@
   "id": "auto_tool_switch",
   "version": "${version}",
   "name": "Auto Tool Switch",
-  "description": "Hotbar tool selection that preserves drop intent and avoids needless wear.",
+  "description": "Hotbar tool selection that preserves drop intent, avoids needless wear, and selects swords for hostile combat.",
   "authors": ["Rickebo"],
   "environment": "client",
   "entrypoints": {"client": ["dev.rickebo.autotool.AutoToolSwitch"]},

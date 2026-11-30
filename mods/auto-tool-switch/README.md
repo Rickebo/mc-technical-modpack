@@ -63,17 +63,32 @@ Auto Boat runs in Survival and Adventure; Creative mode keeps vanilla boat behav
 - Press **V+C** to open the native MaLiLib settings screen, including from the
   title screen. You can also choose **Auto Tool Switch** from MaLiLib's screen
   switcher in MiniHUD/Tweakeroo, or use `/autotool gui` while in a world.
-- **General** contains enable/disable, drop preference, durability reserve, restoration, and
-  debug settings. **Overrides** edits the Fortune/Silk block lists. **Hotbar** contains the nine slot locks. **Hotkeys** lets you
+- **General** contains enable/disable, Auto Boat, Auto Combat, drop preference,
+  durability reserve, restoration, and debug settings. **Overrides** edits the
+  Fortune/Silk block lists. **Hotbar** contains the nine slot locks. **Hotkeys** lets you
   change the menu shortcut and assign toggle/slot-lock shortcuts.
 - Changes save automatically. Existing settings files are preserved; keybinds
-  are stored alongside the existing options. Toggle hotkeys default to in-game
-  use; the menu shortcut works in menus too. All toggle bindings start unbound.
+  are stored alongside the existing options. The master toggle defaults to **R**;
+  other toggle hotkeys start unbound and work in-game. The menu shortcut works
+  in menus too. Toggling the master setting through R, the GUI, or the command
+  shows a short enabled/disabled actionbar message.
 - `/autotool` reports enabled state, durability reserve, and locked slots.
-- `/autotool toggle` enables/disables selection and saves the setting.
+- `/autotool toggle` enables/disables selection, saves the setting, and shows
+  the status in the actionbar.
 - `/autotool reserve 2` reserves at least two durability after a worst-case hit.
   The last durability is protected even with reserve zero.
 - `/autotool lock 1` toggles protection of hotbar slot 1; numbers are **1–9**.
+
+With **Auto Combat** enabled, an attack on a hostile `Enemy` mob selects the
+highest-damage safe sword from the hotbar before the client sends the attack.
+The score uses the sword's mainhand attack-damage attributes plus Sharpness and
+the target-matching Smite or Bane of Arthropods bonus. An equally effective
+held sword remains selected; locked slots and swords at or below the durability
+reserve are not automatically chosen. The original slot is restored when the
+attack button is released, subject to the same manual-change and session rules
+as mining. Passive mobs and player targets are unchanged. Neutral mobs that
+aren't marked as hostile by Minecraft's `Enemy` type are intentionally left to
+manual control.
 
 Configuration: `config/auto-tool-switch.json`. `restoreOnRelease` defaults to
 true; `debug` enables selection reasons in the log. When Tweakeroo tool/weapon
