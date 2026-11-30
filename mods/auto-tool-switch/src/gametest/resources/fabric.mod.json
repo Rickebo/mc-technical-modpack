@@ -5,6 +5,7 @@
   "environment": "client",
   "entrypoints": {"fabric-client-gametest": [
     "dev.rickebo.autotool.ToolGameTest",
+    "dev.rickebo.autotool.CombatGameTest",
     "dev.rickebo.autotool.BoatGameTest",
     "dev.rickebo.autotool.GuiGameTest"
   ]}

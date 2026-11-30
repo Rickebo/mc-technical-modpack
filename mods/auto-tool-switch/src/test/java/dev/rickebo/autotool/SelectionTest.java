@@ -71,4 +71,25 @@ class SelectionTest {
         assertTrue(ticks > 6000 && ticks < 200000);
         assertEquals(Integer.MAX_VALUE, Selection.ticks(Float.MIN_VALUE));
     }
+
+    @Test void combatKeepsAnEquallyEffectiveHeldSwordAndUsesOnlySafeUnlockedAlternatives() {
+        assertEquals(2, CombatSelection.choose(List.of(
+                new CombatSelection.Candidate(2, 9.0, true, false),
+                new CombatSelection.Candidate(0, 9.0, true, false)), 2));
+        assertEquals(1, CombatSelection.choose(List.of(
+                new CombatSelection.Candidate(0, 11.0, true, true),
+                new CombatSelection.Candidate(1, 10.0, true, false)), 1));
+        assertEquals(1, CombatSelection.choose(List.of(
+                new CombatSelection.Candidate(0, 12.0, false, false),
+                new CombatSelection.Candidate(1, 10.0, true, false)), 0));
+        assertEquals(-1, CombatSelection.choose(List.of(
+                new CombatSelection.Candidate(0, 12.0, false, false),
+                new CombatSelection.Candidate(1, 10.0, true, true)), 0));
+    }
+
+    @Test void combatAddsOnlyApplicableVanillaDamageBonuses() {
+        assertEquals(2.0, CombatSelection.enchantmentBonus(3, 0, 0));
+        assertEquals(7.5, CombatSelection.enchantmentBonus(0, 3, 0));
+        assertEquals(5.0, CombatSelection.enchantmentBonus(0, 0, 2));
+    }
 }

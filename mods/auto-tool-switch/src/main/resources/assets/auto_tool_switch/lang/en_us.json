@@ -61,6 +61,9 @@
   "auto_tool_switch.config.name.autoBoat": "Auto Boat",
   "auto_tool_switch.config.prettyName.autoBoat": "Auto Boat",
   "auto_tool_switch.config.comment.autoBoat": "In Survival and Adventure, right-click water to place and board a native boat. Uses a boat from your hotbar first, or safely borrows one from your main inventory. Creative mode keeps vanilla boat behavior.",
+  "auto_tool_switch.config.name.autoCombat": "Auto sword for hostile mobs",
+  "auto_tool_switch.config.prettyName.autoCombat": "Auto sword for hostile mobs",
+  "auto_tool_switch.config.comment.autoCombat": "Before attacking a hostile mob, choose the highest-damage safe sword in the hotbar. Equal damage keeps the held sword. Passive mobs and players are unchanged.",
   "auto_tool_switch.auto_boat.inventory_timeout": "Auto Boat stopped waiting for server inventory confirmation. Check your inventory before trying again.",
   "auto_tool_switch.auto_boat.inventory_changed": "Auto Boat stopped because your inventory changed while placing a boat. Check your inventory before continuing."
 }

@@ -15,7 +15,15 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import dev.rickebo.autotool.mixin.GameModeAccess;
@@ -47,7 +55,8 @@ public final class AutoToolSwitch implements ClientModInitializer {
             return InteractionResult.PASS;
         });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (level.isClientSide() && player == Minecraft.getInstance().player) INSTANCE.reset(true);
+            if (level.isClientSide() && player == Minecraft.getInstance().player && !isHostileTarget(entity))
+                INSTANCE.reset(true);
             return InteractionResult.PASS;
         });
         ClientTickEvents.END_CLIENT_TICK.register(INSTANCE::tick);
@@ -63,9 +72,7 @@ public final class AutoToolSwitch implements ClientModInitializer {
                     return 1;
                 }))
                 .then(literal("toggle").executes(ctx -> {
-                    INSTANCE.reset(true);
-                    INSTANCE.config.enabled = !INSTANCE.config.enabled;
-                    INSTANCE.config.save();
+                    INSTANCE.setEnabled(!INSTANCE.config.enabled);
                     ctx.getSource().sendFeedback(Component.literal(INSTANCE.status()));
                     return 1;
                 }))
@@ -89,6 +96,61 @@ public final class AutoToolSwitch implements ClientModInitializer {
                 "; reserve=" + config.durabilityReserve + "; locked slots=" + config.lockedSlots;
     }
 
+    public void setEnabled(boolean enabled) {
+        if (config == null || config.enabled == enabled) return;
+        reset(true);
+        config.enabled = enabled;
+        config.save();
+        var player = Minecraft.getInstance().player;
+        if (player != null) player.sendOverlayMessage(Component.literal("Auto Tool Switch " + (enabled ? "enabled" : "disabled")));
+    }
+
+    /** Called at the head of the actual client attack path, before its attack packet is sent. */
+    public void beforeAttack(Player player, net.minecraft.world.entity.Entity target) {
+        var mc = Minecraft.getInstance();
+        if (config == null || !config.enabled || !config.autoCombat || player != mc.player || mc.level == null ||
+                mc.gameMode == null || mc.gui.screen() != null || !isHostileTarget(target) ||
+                (mc.gameMode.getPlayerMode() != GameType.SURVIVAL && mc.gameMode.getPlayerMode() != GameType.ADVENTURE)) return;
+        ensureContext(mc);
+        if (conflict()) return;
+
+        int selected = player.getInventory().getSelectedSlot();
+        var candidates = new ArrayList<CombatSelection.Candidate>();
+        for (int slot = 0; slot < 9; slot++) {
+            var stack = player.getInventory().getItem(slot);
+            boolean sword = !stack.isEmpty() && stack.is(ItemTags.SWORDS);
+            boolean safe = sword && (!stack.isDamageableItem() || stack.getMaxDamage() - stack.getDamageValue() > config.durabilityReserve);
+            boolean locked = config.lockedSlots.contains(slot + 1);
+            candidates.add(new CombatSelection.Candidate(slot, safe ? swordDamage(player, (LivingEntity) target, stack) : 0,
+                    safe, locked));
+        }
+        int chosen = CombatSelection.choose(candidates, selected);
+        if (chosen < 0) return;
+        if (anchorSlot < 0 && chosen != selected) {
+            anchor = player.getMainHandItem().copy();
+            anchorSlot = selected;
+        }
+        if (anchorSlot >= 0) {
+            if (chosen != selected) select(chosen);
+            expectedSlot = chosen;
+        }
+    }
+
+    private static double swordDamage(Player player, LivingEntity target, ItemStack stack) {
+        var modifiers = stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+        double base = player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE);
+        double damage = modifiers == null ? base : modifiers.compute(Attributes.ATTACK_DAMAGE, base, EquipmentSlot.MAINHAND);
+        int sharpness = DropProfiles.level(player, stack, Enchantments.SHARPNESS);
+        int smite = target.typeHolder().is(EntityTypeTags.UNDEAD) ? DropProfiles.level(player, stack, Enchantments.SMITE) : 0;
+        int bane = target.typeHolder().is(EntityTypeTags.SENSITIVE_TO_BANE_OF_ARTHROPODS)
+                ? DropProfiles.level(player, stack, Enchantments.BANE_OF_ARTHROPODS) : 0;
+        return damage + CombatSelection.enchantmentBonus(sharpness, smite, bane);
+    }
+
+    public static boolean isHostileTarget(net.minecraft.world.entity.Entity target) {
+        return target instanceof LivingEntity living && living.isAlive() && target instanceof Enemy;
+    }
+
     public void manualSelection(Player owner, int slot) {
         var mc = Minecraft.getInstance();
         if (selecting || owner != mc.player || mc.level == null || slot < 0 || slot >= 9) return;
@@ -103,6 +165,10 @@ public final class AutoToolSwitch implements ClientModInitializer {
             intent = chosenIntent;
             // Respect the current block, then resume automation at the next target.
             manualTarget = target;
+        } else if (anchorSlot >= 0) {
+            // A manual slot change cancels restoration to the item held before combat.
+            anchor = stack.copy();
+            anchorSlot = expectedSlot = slot;
         }
     }
 
