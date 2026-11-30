@@ -7,6 +7,7 @@ import fi.dy.masa.malilib.config.IConfigHandler;
 import fi.dy.masa.malilib.config.options.ConfigBoolean;
 import fi.dy.masa.malilib.config.options.ConfigBooleanHotkeyed;
 import fi.dy.masa.malilib.config.options.ConfigHotkey;
+import fi.dy.masa.malilib.config.options.ConfigInteger;
 import fi.dy.masa.malilib.event.InputEventHandler;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.hotkeys.IHotkey;
@@ -23,15 +24,18 @@ import java.util.TreeMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
 
-/** MaLiLib settings and searchable per-entity toggles. */
+/** MaLiLib settings and searchable per-entity/per-block controls. */
 public final class GuiSettings {
     private static final String PREFIX = "audio_utils.config";
     public static final ConfigBooleanHotkeyed ENABLED = new ConfigBooleanHotkeyed("enabled", true, "NONE", "").apply(PREFIX);
     public static final ConfigHotkey OPEN = new ConfigHotkey("openConfigGui", "V,A",
             KeybindSettings.create(KeybindSettings.Context.ANY, KeyAction.PRESS, false, true, false, true)).apply(PREFIX);
     private static final Map<String, ConfigBoolean> ENTITY_OPTIONS = new TreeMap<>();
+    private static final Map<String, ConfigInteger> BLOCK_OPTIONS = new TreeMap<>();
     private static List<IConfigBase> entityRows = List.of();
+    private static List<IConfigBase> blockRows = List.of();
     private static boolean refreshing;
     private static boolean initialized;
 
@@ -42,6 +46,11 @@ public final class GuiSettings {
     public static List<IConfigBase> entities() {
         rebuildEntityRows();
         return entityRows;
+    }
+
+    public static List<IConfigBase> blockSounds() {
+        rebuildBlockRows();
+        return blockRows;
     }
 
     static boolean hasEntityToggle(String id) {
@@ -63,6 +72,25 @@ public final class GuiSettings {
         return option.getBooleanValue();
     }
 
+    static boolean hasBlockVolumeControl(String id) {
+        rebuildBlockRows();
+        return BLOCK_OPTIONS.containsKey(id);
+    }
+
+    static String blockVolumeControlName(String id) {
+        rebuildBlockRows();
+        ConfigInteger option = BLOCK_OPTIONS.get(id);
+        if (option == null) throw new IllegalArgumentException("No block sound row for " + id);
+        return option.getName();
+    }
+
+    static int blockVolumeControlValue(String id) {
+        rebuildBlockRows();
+        ConfigInteger option = BLOCK_OPTIONS.get(id);
+        if (option == null) throw new IllegalArgumentException("No block sound row for " + id);
+        return option.getIntegerValue();
+    }
+
     public static List<IHotkey> hotkeys() { return List.of(OPEN, ENABLED); }
 
     public static List<IConfigBase> hotkeyRows() { return hotkeys().stream().map(key -> (IConfigBase) key).toList(); }
@@ -73,6 +101,7 @@ public final class GuiSettings {
             if (refreshing) return;
             AudioUtilsClient.config.enabled = option.getBooleanValue();
             AudioUtilsClient.config.save();
+            refreshBlockSoundVolumes();
             if (option.getBooleanValue()) AudioSoundFilter.stopMutedActiveSounds();
         });
         ENABLED.getKeybind().setCallback((action, key) -> {
@@ -81,6 +110,7 @@ public final class GuiSettings {
             AudioUtilsClient.config.enabled = !AudioUtilsClient.config.enabled;
             refresh();
             AudioUtilsClient.config.save();
+            refreshBlockSoundVolumes();
             if (AudioUtilsClient.config.enabled) AudioSoundFilter.stopMutedActiveSounds();
             return true;
         });
@@ -121,6 +151,8 @@ public final class GuiSettings {
             ENABLED.setBooleanValue(AudioUtilsClient.config.enabled);
             for (var entry : ENTITY_OPTIONS.entrySet())
                 entry.getValue().setBooleanValue(!AudioUtilsClient.config.isMuted(entry.getKey()));
+            for (var entry : BLOCK_OPTIONS.entrySet())
+                entry.getValue().setIntegerValue(AudioUtilsClient.config.getBlockVolume(entry.getKey()));
         } finally {
             refreshing = false;
         }
@@ -150,6 +182,10 @@ public final class GuiSettings {
                 ? stored.get(name).getAsString() : fallback);
     }
 
+    private static void refreshBlockSoundVolumes() {
+        Minecraft.getInstance().getSoundManager().refreshCategoryVolume(SoundSource.BLOCKS);
+    }
+
     private static void rebuildEntityRows() {
         ENTITY_OPTIONS.clear();
         var rows = new ArrayList<IConfigBase>();
@@ -174,5 +210,28 @@ public final class GuiSettings {
             rows.add(option);
         }
         entityRows = List.copyOf(rows);
+    }
+
+    private static void rebuildBlockRows() {
+        if (!BLOCK_OPTIONS.isEmpty()) return;
+        var rows = new ArrayList<IConfigBase>();
+        for (var block : BuiltInRegistries.BLOCK) {
+            String id = BuiltInRegistries.BLOCK.getKey(block).toString();
+            String optionKey = "block_" + id.replace(':', '_').replace('.', '_');
+            String name = Component.translatable(block.getDescriptionId()).getString();
+            ConfigInteger option = new ConfigInteger(optionKey,
+                    AudioUtilsClient.config == null ? 100 : AudioUtilsClient.config.getBlockVolume(id),
+                    0, 100, true).apply(PREFIX).translatedName(name);
+            option.setComment(id);
+            option.setValueChangeCallback(changed -> {
+                if (refreshing || AudioUtilsClient.config == null) return;
+                AudioUtilsClient.config.setBlockVolume(id, changed.getIntegerValue());
+                AudioUtilsClient.config.save();
+                Minecraft.getInstance().getSoundManager().refreshCategoryVolume(SoundSource.BLOCKS);
+            });
+            BLOCK_OPTIONS.put(id, option);
+            rows.add(option);
+        }
+        blockRows = List.copyOf(rows);
     }
 }

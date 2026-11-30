@@ -9,11 +9,13 @@ import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetListEntryBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetListConfigOptions;
 import fi.dy.masa.malilib.gui.widgets.WidgetSearchBar;
+import fi.dy.masa.malilib.gui.widgets.WidgetSlider;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ConfigButtonBoolean;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
@@ -47,6 +49,11 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
                     throw new AssertionError("Enderman sound should start enabled by default");
                 if (GuiSettings.hasEntityToggle("minecraft:oak_boat") || GuiSettings.hasEntityToggle("minecraft:arrow"))
                     throw new AssertionError("Non-mob MISC entities should not clutter the mob list");
+                for (String id : List.of("minecraft:dispenser", "minecraft:dropper", "minecraft:lever")) {
+                    if (!GuiSettings.hasBlockVolumeControl(id)) throw new AssertionError("Missing block volume row " + id);
+                    if (GuiSettings.blockVolumeControlValue(id) != 100)
+                        throw new AssertionError("Block volume should start at 100%: " + id);
+                }
             });
             chord(context, InputConstants.KEY_V, InputConstants.KEY_A);
             context.waitForScreen(AudioConfigScreen.class);
@@ -68,6 +75,42 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
             });
             context.waitTicks(2);
             context.takeScreenshot("audio-utils-entity-mutes");
+            context.waitTicks(5);
+            context.runOnClient(mc -> {
+                AudioConfigScreen screen = (AudioConfigScreen) mc.gui.screen();
+
+                clickTab(screen, "Block Sounds");
+                WidgetListConfigOptions blockList = (WidgetListConfigOptions) field(screen, "widget");
+                WidgetSearchBar blockSearch = blockList.getSearchBarWidget();
+                blockSearch.setSearchOpen(true);
+                ((GuiTextFieldGeneric) field(blockSearch, "searchBox")).setValueWrapper("dispenser");
+                blockList.refreshEntries();
+            });
+            setSlider(context, GuiSettings.blockVolumeControlName("minecraft:dispenser"), 0.0);
+            context.runOnClient(mc -> {
+                if (GuiSettings.blockVolumeControlValue("minecraft:dispenser") != 0
+                        || AudioUtilsClient.config.getBlockVolume("minecraft:dispenser") != 0)
+                    throw new AssertionError("Block slider did not set a 0% dispenser volume");
+            });
+            setSlider(context, GuiSettings.blockVolumeControlName("minecraft:dispenser"), 1.0);
+            context.runOnClient(mc -> {
+                if (GuiSettings.blockVolumeControlValue("minecraft:dispenser") != 100
+                        || AudioUtilsClient.config.blockVolumes.containsKey("minecraft:dispenser"))
+                    throw new AssertionError("100% block slider value was not removed from sparse overrides: "
+                            + GuiSettings.blockVolumeControlValue("minecraft:dispenser"));
+            });
+            setSlider(context, GuiSettings.blockVolumeControlName("minecraft:dispenser"), 0.25);
+            context.runOnClient(mc -> {
+                int volume = GuiSettings.blockVolumeControlValue("minecraft:dispenser");
+                if (volume < 20 || volume > 30
+                        || AudioUtilsClient.config.getBlockVolume("minecraft:dispenser") != volume)
+                    throw new AssertionError("Block volume slider/search/persistence did not set 25%: " + volume);
+                assertBlockRowVisible((AudioConfigScreen) mc.gui.screen(),
+                        GuiSettings.blockVolumeControlName("minecraft:dispenser"), mc.getWindow().getGuiScaledWidth());
+            });
+            context.waitTicks(5);
+            context.takeScreenshot("audio-utils-block-sounds");
+            context.waitTicks(5);
             context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitTicks(2);
             // The search bar may consume the first Escape to dismiss its text focus.
@@ -77,10 +120,13 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
                 AudioConfig loaded = AudioConfig.load();
                 if (!loaded.enabled || !loaded.mutedEntityTypes.contains("minecraft:enderman"))
                     throw new AssertionError("Entity mute row did not persist by registry ID");
+                if (loaded.getBlockVolume("minecraft:dispenser") < 20
+                        || loaded.getBlockVolume("minecraft:dispenser") > 30)
+                    throw new AssertionError("Block volume slider did not persist a 25% value");
                 AudioUtilsClient.config = loaded;
             });
             LoggerFactory.getLogger("audio-utils-test").info(
-                    "MaLiLib screen shortcut, searchable per-entity toggle, registry rows, and config persistence passed.");
+                    "MaLiLib screen shortcut, searchable entity and block rows, sliders, and config persistence passed.");
         } catch (Exception error) {
             throw new AssertionError("Audio Utils GUI game test failed", error);
         } finally {
@@ -150,6 +196,48 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
             }
         }
         throw new AssertionError("Missing boolean control for " + name);
+    }
+
+    private static void setSlider(ClientGameTestContext context, String name, double relative) {
+        AtomicReference<WidgetSlider> sliderRef = new AtomicReference<>();
+        context.runOnClient(mc -> {
+            AudioConfigScreen screen = (AudioConfigScreen) mc.gui.screen();
+            for (Object widget : (List<?>) field(row(screen, name), "subWidgets")) {
+                if (widget instanceof WidgetSlider slider) {
+                    sliderRef.set(slider);
+                    return;
+                }
+            }
+            throw new AssertionError("Missing slider control for " + name);
+        });
+        WidgetSlider slider = sliderRef.get();
+        context.runOnClient(mc -> {
+            int knobWidth = (int) field(slider, "sliderWidth");
+            int x = slider.getX() + knobWidth / 2 + (int) Math.round(Math.max(0.0, Math.min(1.0, relative))
+                    * Math.max(1, slider.getWidth() - knobWidth - 4));
+            int y = slider.getY() + slider.getHeight() / 2;
+            var event = new MouseButtonEvent(x, y,
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            slider.onMouseClicked(event, false);
+            slider.onMouseReleased(event);
+        });
+    }
+
+    private static void assertBlockRowVisible(AudioConfigScreen screen, String name, int screenWidth) {
+        Object entry = row(screen, name);
+        boolean sliderFound = false;
+        for (Object widget : (List<?>) field(entry, "subWidgets")) {
+            if (widget instanceof WidgetSlider slider) {
+                sliderFound = true;
+                if (slider.getX() + slider.getWidth() > screenWidth)
+                    throw new AssertionError("Block volume slider is clipped by the screen edge");
+            } else if (widget instanceof ButtonBase button && button.getX() + button.getWidth() > screenWidth) {
+                throw new AssertionError("Block volume reset/value button is clipped by the screen edge: "
+                        + button.getClass().getSimpleName() + " x=" + button.getX() + " width=" + button.getWidth()
+                        + " screen=" + screenWidth);
+            }
+        }
+        if (!sliderFound) throw new AssertionError("Filtered dispenser row lost its slider after editing");
     }
 
     private static void clickTab(AudioConfigScreen screen, String label) {

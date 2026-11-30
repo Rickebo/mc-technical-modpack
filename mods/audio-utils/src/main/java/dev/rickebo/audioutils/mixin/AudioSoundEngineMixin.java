@@ -1,5 +1,10 @@
 package dev.rickebo.audioutils.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import dev.rickebo.audioutils.AudioVolumeProbe;
+import dev.rickebo.audioutils.BlockSoundAttribution;
 import dev.rickebo.audioutils.AudioSoundFilter;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
@@ -18,5 +23,20 @@ abstract class AudioSoundEngineMixin {
         if (muted) {
             callback.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
         }
+    }
+
+    @ModifyExpressionValue(method = "play", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
+    private float audioUtils$scaleNewBlockSound(float volume, @Local(argsOnly = true) SoundInstance sound) {
+        float adjusted = volume * BlockSoundAttribution.volumeMultiplier(sound);
+        AudioVolumeProbe.recordInitial(sound, adjusted);
+        return adjusted;
+    }
+
+    @ModifyReturnValue(method = "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F", at = @At("RETURN"))
+    private float audioUtils$scaleUpdatedBlockSound(float volume, @Local(argsOnly = true) SoundInstance sound) {
+        float adjusted = volume * BlockSoundAttribution.volumeMultiplier(sound);
+        AudioVolumeProbe.recordRefresh(sound, adjusted);
+        return adjusted;
     }
 }
