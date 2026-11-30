@@ -8,7 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 public final class AudioConfigScreen extends GuiConfigsBase {
-    private enum Tab { GENERAL, ENTITIES, HOTKEYS }
+    private enum Tab { GENERAL, ENTITIES, BLOCKS, HOTKEYS }
     private static Tab tab = Tab.GENERAL;
 
     public AudioConfigScreen() {
@@ -22,7 +22,12 @@ public final class AudioConfigScreen extends GuiConfigsBase {
         clearOptions();
         int x = 10;
         for (Tab next : Tab.values()) {
-            String label = switch (next) { case GENERAL -> "General"; case ENTITIES -> "Entity Sounds"; case HOTKEYS -> "Hotkeys"; };
+            String label = switch (next) {
+                case GENERAL -> "General";
+                case ENTITIES -> "Entity Sounds";
+                case BLOCKS -> "Block Sounds";
+                case HOTKEYS -> "Hotkeys";
+            };
             var button = new ButtonGeneric(x, 26, -1, 20, label);
             button.setEnabled(tab != next);
             addButton(button, (clicked, mouse) -> {
@@ -40,6 +45,7 @@ public final class AudioConfigScreen extends GuiConfigsBase {
         return ConfigOptionWrapper.createFor(switch (tab) {
             case GENERAL -> GuiSettings.general();
             case ENTITIES -> GuiSettings.entities();
+            case BLOCKS -> GuiSettings.blockSounds();
             case HOTKEYS -> GuiSettings.hotkeyRows();
         });
     }

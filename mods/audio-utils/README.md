@@ -1,10 +1,29 @@
 # Audio Utils
 
-Audio Utils is a client-side Fabric mod for muting sounds from selected entity
-types. Open its MaLiLib screen with **V+A**, use `/audio gui`, or choose Audio
-Utils in MaLiLib's screen switcher. The GUI has a master enable toggle and a
-searchable list of entity types. Every mob sound toggle starts enabled; turn a
-mob off to mute it. Muting a type also stops its currently playing sounds.
+Audio Utils is a client-side Fabric mod for muting mob sounds and adjusting
+individual block sounds. Open its MaLiLib screen with **V+A**, use `/audio gui`,
+or choose Audio Utils in MaLiLib's screen switcher. The GUI has a master enable
+toggle, a searchable list of entity types, and a searchable **Block Sounds** tab.
+Every mob sound starts enabled; turn a mob off to mute it. Mob rows also stop
+their currently playing sounds when muted.
+
+Each block row has a volume slider from **0%** (mute) to **100%** (normal). The
+overrides are saved by block registry ID in `config/audio-utils.json`; values at
+100% are omitted from the saved map. They multiply the block sound's normal
+volume and preserve Minecraft's normal sound category and master-volume
+settings. Changing a slider also updates matching sounds that are already
+playing when Minecraft can refresh them.
+
+Dispenser and dropper dispense/fail sounds share native Minecraft sound events.
+Audio Utils uses the sound's exact position and current client blockstate to
+apply the setting for the matching dispenser or dropper. Dispenser launch,
+lever click, and piston movement events use similarly specific block checks.
+For other block sounds, the event is adjusted only when the block at that
+position still exists and its `SoundType` lists that event. If Minecraft removes
+the block before a break sound reaches the client, or the source block cannot
+be identified safely, the sound stays at its normal volume. This keeps ambiguous
+effects audible rather than changing a neighboring block's sound by mistake.
+Player, mob, music, and UI sounds are not affected by block volume rows.
 
 Sounds that include their source entity are matched to that entity type. For
 position-only sounds, Audio Utils reads the mob owner from the event ID, such
