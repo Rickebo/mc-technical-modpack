@@ -3,12 +3,17 @@
 Client-side inventory sorting and stack consolidation for Minecraft 26.3,
 Fabric Loader 0.20.1, and Fabric API 0.166.2+26.3.
 
-Open your player inventory and use the small **Sort** button, press **Y**, or run
+Open your player inventory and use the small **Sort** button or run
 `/inventorytools sort`. Open the MaLiLib settings with **J, C** or
 `/inventorytools gui`. **Autosort main inventory** can be toggled in the GUI or with
-**R**; it waits for the configured number of stable ticks after a storage
+an assigned hotkey; it waits for the configured number of stable ticks after a storage
 change and your last container interaction before acting.
 `/inventorytools autosort 1` enables it and `... 0` disables it.
+
+Sorting and autosort hotkeys are unbound by default to avoid conflicts with
+Xaero's minimap and Auto Tool Switch. Assign them in **J,C → Hotkeys**. Existing
+custom bindings are preserved. Key edits are saved when the settings screen
+closes and again when Minecraft exits.
 
 To reserve a slot for a particular item, hold the configurable **Reserve slot
 modifier** (Alt by default) and left-click that item in your main inventory.
