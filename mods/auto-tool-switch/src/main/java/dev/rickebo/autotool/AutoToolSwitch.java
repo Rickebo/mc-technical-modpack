@@ -141,7 +141,7 @@ public final class AutoToolSwitch implements ClientModInitializer {
         double base = player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE);
         double damage = modifiers == null ? base : modifiers.compute(Attributes.ATTACK_DAMAGE, base, EquipmentSlot.MAINHAND);
         int sharpness = DropProfiles.level(player, stack, Enchantments.SHARPNESS);
-        int smite = target.typeHolder().is(EntityTypeTags.UNDEAD) ? DropProfiles.level(player, stack, Enchantments.SMITE) : 0;
+        int smite = target.typeHolder().is(EntityTypeTags.SENSITIVE_TO_SMITE) ? DropProfiles.level(player, stack, Enchantments.SMITE) : 0;
         int bane = target.typeHolder().is(EntityTypeTags.SENSITIVE_TO_BANE_OF_ARTHROPODS)
                 ? DropProfiles.level(player, stack, Enchantments.BANE_OF_ARTHROPODS) : 0;
         return damage + CombatSelection.enchantmentBonus(sharpness, smite, bane);
