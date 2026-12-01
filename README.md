@@ -33,7 +33,7 @@ Use a fresh `mods/` directory when upgrading. Minecraft and Fabric Loader are in
 
 Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling,
 Tweakeroo, Carpet, MiniHUD, MaLiLib, Xaero's Minimap, Xaero's World Map,
-Distant Horizons, Litematica, and four mods built in this repository:
+Distant Horizons, Litematica, Item Scroller, and four mods built in this repository:
 [Auto Tool Switch](mods/auto-tool-switch/README.md),
 [Inventory Tools](mods/inventory-tools/README.md), [Mob Utils](mods/mob-utils/README.md), and
 [Audio Utils](mods/audio-utils/README.md). Auto Tool Switch, Inventory Tools, and Audio Utils run
