@@ -69,6 +69,13 @@ public final class GuiSettings {
 
     public static List<IHotkey> hotkeys() {
         var keys = new ArrayList<IHotkey>();
+        if (!HubNavigationActive()) keys.add(OPEN);
+        keys.addAll(toggles());
+        return keys;
+    }
+
+    private static List<IHotkey> storedHotkeys() {
+        var keys = new ArrayList<IHotkey>();
         keys.add(OPEN);
         keys.addAll(toggles());
         return keys;
@@ -76,7 +83,7 @@ public final class GuiSettings {
 
     public static List<IConfigBase> hotkeyRows() {
         var rows = new ArrayList<IConfigBase>();
-        rows.add(OPEN);
+        if (!HubNavigationActive()) rows.add(OPEN);
         toggles().forEach(option -> rows.add(new BooleanHotkeyGuiWrapper(option.getName(), option, option.getKeybind()).apply(PREFIX)));
         return rows;
     }
@@ -127,7 +134,7 @@ public final class GuiSettings {
         OPEN.getKeybind().setCallback((action, key) -> {
             if (net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof ToolConfigScreen) return false;
             if (action == KeyAction.RELEASE && key.getSettings().getActivateOn() == KeyAction.BOTH) return false;
-            open();
+            if (!TechnicalConfigIntegration.openHub()) open();
             return true;
         });
         readHotkeys();
@@ -250,18 +257,23 @@ public final class GuiSettings {
     }
 
     public static void readHotkeys() {
-        ConfigUtils.readHotkeys(config().hotkeys, "Bindings", hotkeys());
+        ConfigUtils.readHotkeys(config().hotkeys, "Bindings", storedHotkeys());
         InputEventHandler.getKeybindManager().updateUsedKeys();
     }
 
     public static void storeHotkeys(ToolConfig config) {
-        if (initialized) ConfigUtils.writeHotkeys(config.hotkeys, "Bindings", hotkeys());
+        if (initialized) ConfigUtils.writeHotkeys(config.hotkeys, "Bindings", storedHotkeys());
     }
 
     public static void open() {
+        if (TechnicalConfigIntegration.openHub()) return;
         if (net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof ToolConfigScreen) return;
         refresh();
         GuiBase.openGui(new ToolConfigScreen());
+    }
+
+    private static boolean HubNavigationActive() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("technical_config");
     }
 
     private static ToolConfig config() { return AutoToolSwitch.INSTANCE.config; }

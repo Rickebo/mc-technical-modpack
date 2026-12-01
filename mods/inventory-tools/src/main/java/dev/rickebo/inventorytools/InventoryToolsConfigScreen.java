@@ -12,18 +12,22 @@ public final class InventoryToolsConfigScreen extends GuiConfigsBase {
     private static Tab tab = Tab.GENERAL;
 
     public InventoryToolsConfigScreen() {
-        super(10, 50, "inventory_tools", Minecraft.getInstance().gui.screen(), "inventory_tools.gui.title",
+        super(10, HubPresent() ? 74 : 50, "inventory_tools",
+                Minecraft.getInstance().gui.screen(), "inventory_tools.gui.title",
                 FabricLoader.getInstance().getModContainer("inventory_tools").orElseThrow()
                         .getMetadata().getVersion().getFriendlyString());
+        setParent(TechnicalConfigIntegration.parent(Minecraft.getInstance().gui.screen()));
         GuiSettings.refresh();
     }
 
     @Override public void initGui() {
         super.initGui();
         clearOptions();
+        TechnicalConfigIntegration.addNavigation(this, this::flushPending);
         int x = 10;
         for (Tab next : Tab.values()) {
-            var button = new ButtonGeneric(x, 26, -1, 20,
+            if (HubPresent() && next == Tab.HOTKEYS) continue;
+            var button = new ButtonGeneric(x, HubPresent() ? 50 : 26, -1, 20,
                     next == Tab.GENERAL ? "General" : "Hotkeys");
             button.setEnabled(tab != next);
             addButton(button, (clicked, mouse) -> {
@@ -46,9 +50,7 @@ public final class InventoryToolsConfigScreen extends GuiConfigsBase {
     @Override public void removed() {
         // Key capture can change independently of the list's modified flag.
         setActiveKeybindButton(null);
-        if (getListWidget() != null) getListWidget().applyPendingModifications();
-        InventoryTools.INSTANCE.config.save();
-        InputEventHandler.getKeybindManager().updateUsedKeys();
+        flushPending();
         super.removed();
     }
 
@@ -56,5 +58,14 @@ public final class InventoryToolsConfigScreen extends GuiConfigsBase {
         super.onSettingsChanged();
         InventoryTools.INSTANCE.config.save();
         InputEventHandler.getKeybindManager().updateUsedKeys();
+    }
+
+    private void flushPending() {
+        if (getListWidget() != null) getListWidget().applyPendingModifications();
+        onSettingsChanged();
+    }
+
+    private static boolean HubPresent() {
+        return FabricLoader.getInstance().isModLoaded("technical_config");
     }
 }

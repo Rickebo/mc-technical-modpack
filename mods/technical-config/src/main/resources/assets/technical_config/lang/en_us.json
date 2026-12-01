@@ -1,0 +1,13 @@
+{
+  "technical_config.gui.title": "Technical Mods %s",
+  "technical_config.hotkeys.category": "Technical Mods hotkeys",
+  "technical_config.config.name.openConfigGui": "Open Technical Mods",
+  "technical_config.config.prettyName.openConfigGui": "Open Technical Mods",
+  "technical_config.config.comment.openConfigGui": "Open the shared configuration hub. Default shortcut: V+C.",
+  "technical_config.page.overview": "Overview",
+  "technical_config.page.tools": "Tools",
+  "technical_config.page.inventory": "Inventory",
+  "technical_config.page.audio": "Audio",
+  "technical_config.page.mobs": "Mobs",
+  "technical_config.page.hotkeys": "Hotkeys"
+}

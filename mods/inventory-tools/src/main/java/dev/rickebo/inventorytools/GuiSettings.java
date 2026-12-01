@@ -18,6 +18,7 @@ import fi.dy.masa.malilib.hotkeys.KeyAction;
 import fi.dy.masa.malilib.hotkeys.KeybindSettings;
 import fi.dy.masa.malilib.registry.Registry;
 import fi.dy.masa.malilib.util.data.ModInfo;
+import net.fabricmc.loader.api.FabricLoader;
 import java.util.List;
 
 public final class GuiSettings {
@@ -89,7 +90,7 @@ public final class GuiSettings {
         });
         OPEN.getKeybind().setCallback((action, key) -> {
             if (action == KeyAction.RELEASE) return false;
-            open();
+            if (!TechnicalConfigIntegration.openHub()) open();
             return true;
         });
         initialized = true;
@@ -116,10 +117,18 @@ public final class GuiSettings {
     }
 
     public static List<IConfigBase> general() { return List.of(AUTO_SORT, DEBOUNCE, RESERVATION_MODIFIER, SORT); }
-    public static List<IHotkey> hotkeys() { return List.of(OPEN, AUTO_SORT, SORT, SELECT_CHEST, SORT_CHESTS, DEPOSIT); }
+    public static List<IHotkey> hotkeys() {
+        return FabricLoader.getInstance().isModLoaded("technical_config")
+                ? List.of(AUTO_SORT, SORT, SELECT_CHEST, SORT_CHESTS, DEPOSIT)
+                : storedHotkeys();
+    }
+    private static List<IHotkey> storedHotkeys() { return List.of(OPEN, AUTO_SORT, SORT, SELECT_CHEST, SORT_CHESTS, DEPOSIT); }
     public static List<IConfigBase> hotkeyRows() {
-        return List.of(OPEN, new BooleanHotkeyGuiWrapper(AUTO_SORT.getName(), AUTO_SORT, AUTO_SORT.getKeybind()).apply(PREFIX),
-                SORT, SELECT_CHEST, SORT_CHESTS, DEPOSIT);
+        var rows = new java.util.ArrayList<IConfigBase>();
+        if (!FabricLoader.getInstance().isModLoaded("technical_config")) rows.add(OPEN);
+        rows.add(new BooleanHotkeyGuiWrapper(AUTO_SORT.getName(), AUTO_SORT, AUTO_SORT.getKeybind()).apply(PREFIX));
+        rows.addAll(List.of(SORT, SELECT_CHEST, SORT_CHESTS, DEPOSIT));
+        return rows;
     }
 
     public static void refresh() {
@@ -132,15 +141,16 @@ public final class GuiSettings {
     }
 
     public static void readHotkeys() {
-        ConfigUtils.readHotkeys(config().hotkeys, "Bindings", hotkeys());
+        ConfigUtils.readHotkeys(config().hotkeys, "Bindings", storedHotkeys());
         InputEventHandler.getKeybindManager().updateUsedKeys();
     }
 
     public static void storeHotkeys(InventoryConfig config) {
-        if (initialized) ConfigUtils.writeHotkeys(config.hotkeys, "Bindings", hotkeys());
+        if (initialized) ConfigUtils.writeHotkeys(config.hotkeys, "Bindings", storedHotkeys());
     }
 
     public static void open() {
+        if (TechnicalConfigIntegration.openHub()) return;
         if (net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof InventoryToolsConfigScreen) return;
         refresh();
         GuiBase.openGui(new InventoryToolsConfigScreen());

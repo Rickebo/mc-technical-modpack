@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -20,7 +21,12 @@ REPO = "Rickebo/mc-technical-modpack"
 
 
 def github_json(url):
-    request = urllib.request.Request(url, headers={"User-Agent": REPO, "Accept": "application/vnd.github+json"})
+    headers = {"User-Agent": REPO, "Accept": "application/vnd.github+json"}
+    request = urllib.request.Request(url, headers=headers)
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    parsed = urllib.parse.urlsplit(url)
+    if token and parsed.scheme == "https" and parsed.hostname == "api.github.com":
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)
 

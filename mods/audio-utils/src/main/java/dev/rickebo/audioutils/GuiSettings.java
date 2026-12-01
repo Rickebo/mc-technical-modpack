@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -91,7 +92,11 @@ public final class GuiSettings {
         return option.getIntegerValue();
     }
 
-    public static List<IHotkey> hotkeys() { return List.of(OPEN, ENABLED); }
+    public static List<IHotkey> hotkeys() {
+        return FabricLoader.getInstance().isModLoaded("technical_config") ? List.of(ENABLED) : storedHotkeys();
+    }
+
+    private static List<IHotkey> storedHotkeys() { return List.of(OPEN, ENABLED); }
 
     public static List<IConfigBase> hotkeyRows() { return hotkeys().stream().map(key -> (IConfigBase) key).toList(); }
 
@@ -117,7 +122,7 @@ public final class GuiSettings {
         OPEN.getKeybind().setCallback((action, key) -> {
             if (Minecraft.getInstance().gui.screen() instanceof AudioConfigScreen) return false;
             if (action == KeyAction.RELEASE && key.getSettings().getActivateOn() == KeyAction.BOTH) return false;
-            open();
+            if (!TechnicalConfigIntegration.openHub()) open();
             return true;
         });
         ConfigManager.getInstance().registerConfigHandler("audio_utils", new IConfigHandler() {
@@ -158,7 +163,10 @@ public final class GuiSettings {
         }
     }
 
-    public static void open() { GuiBase.openGui(new AudioConfigScreen()); }
+    public static void open() {
+        if (TechnicalConfigIntegration.openHub()) return;
+        GuiBase.openGui(new AudioConfigScreen());
+    }
 
     static void storeHotkeys(AudioConfig config) {
         if (config.hotkeys == null) config.hotkeys = new JsonObject();
