@@ -168,8 +168,8 @@ public final class InventoryGameTest implements FabricClientGameTest {
             // The same player storage must stay sorted under non-chest container screens.
             for (int containerSize : new int[] {0, 27, 5}) {
                 SimpleContainer shulker = new SimpleContainer(Math.max(1, containerSize));
-                shulker.setItem(0, new ItemStack(Items.DIAMOND, 7));
                 server.runOnServer(s -> {
+                    shulker.setItem(0, new ItemStack(Items.DIAMOND, 7));
                     var player = connection.getServerPlayer();
                     clearMain(player.getInventory());
                     player.getInventory().setItem(22, new ItemStack(Items.DIRT, 2));
