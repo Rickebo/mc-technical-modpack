@@ -35,3 +35,13 @@ class InstallerIntegrationAuthenticationTests(unittest.TestCase):
         for url in ("http://127.0.0.1:8123/fixture", "https://example.com/fixture", "http://api.github.com/fixture"):
             with self.subTest(url=url):
                 self.assertIsNone(self.request({"GH_TOKEN": "fixture-token"}, url).get_header("Authorization"))
+
+    def test_redirects_do_not_forward_the_api_token(self):
+        request = self.request({"GH_TOKEN": "fixture-token"})
+        self.assertEqual(request.get_header("Authorization"), "Bearer fixture-token")
+        for destination in ("https://example.com/fixture", "http://api.github.com/fixture",
+                            "https://api.github.com/renamed-repository"):
+            with self.subTest(destination=destination):
+                redirected = integration.urllib.request.HTTPRedirectHandler().redirect_request(
+                    request, None, 302, "Found", {}, destination)
+                self.assertIsNone(redirected.get_header("Authorization"))
