@@ -12,18 +12,22 @@ public final class ToolConfigScreen extends GuiConfigsBase {
     private static Tab tab = Tab.GENERAL;
 
     public ToolConfigScreen() {
-        super(10, 50, "auto_tool_switch", Minecraft.getInstance().gui.screen(), "auto_tool_switch.gui.title",
+        super(10, HubNavigationActive() ? 74 : 50, "auto_tool_switch",
+                Minecraft.getInstance().gui.screen(), "auto_tool_switch.gui.title",
                 FabricLoader.getInstance().getModContainer("auto_tool_switch").orElseThrow().getMetadata().getVersion().getFriendlyString());
+        setParent(TechnicalConfigIntegration.parent(Minecraft.getInstance().gui.screen()));
         GuiSettings.refresh();
     }
 
     @Override public void initGui() {
         super.initGui();
         clearOptions();
+        TechnicalConfigIntegration.addNavigation(this, this::flushPending);
         int x = 10;
         for (Tab next : Tab.values()) {
+            if (HubNavigationActive() && next == Tab.HOTKEYS) continue;
             String label = switch (next) { case GENERAL -> "General"; case HOTBAR -> "Hotbar"; case HOTKEYS -> "Hotkeys"; case OVERRIDES -> "Overrides"; };
-            var button = new ButtonGeneric(x, 26, -1, 20, label);
+            var button = new ButtonGeneric(x, HubNavigationActive() ? 50 : 26, -1, 20, label);
             button.setEnabled(tab != next);
             addButton(button, (clicked, mouse) -> {
                 // Commit text fields/keybind edits before replacing their row widgets.
@@ -52,5 +56,20 @@ public final class ToolConfigScreen extends GuiConfigsBase {
         super.onSettingsChanged();
         AutoToolSwitch.INSTANCE.config.save();
         InputEventHandler.getKeybindManager().updateUsedKeys();
+    }
+
+    @Override public void removed() {
+        setActiveKeybindButton(null);
+        flushPending();
+        super.removed();
+    }
+
+    private void flushPending() {
+        if (getListWidget() != null) getListWidget().applyPendingModifications();
+        onSettingsChanged();
+    }
+
+    private static boolean HubNavigationActive() {
+        return FabricLoader.getInstance().isModLoaded("technical_config");
     }
 }

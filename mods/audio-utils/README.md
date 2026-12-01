@@ -7,6 +7,11 @@ toggle, a searchable list of entity types, and a searchable **Block Sounds** tab
 Every mob sound starts enabled; turn a mob off to mute it. Mob rows also stop
 their currently playing sounds when muted.
 
+When Technical Config is installed, **V+C** opens the shared Technical Mods
+hub. Its Audio section opens these settings, and its Hotkeys section combines
+Audio Utils bindings with the other client mods. Without the hub, the standalone
+**V+A** shortcut and MaLiLib screen switcher remain available.
+
 Each block row has a volume slider from **0%** (mute) to **100%** (normal). The
 overrides are saved by block registry ID in `config/audio-utils.json`; values at
 100% are omitted from the saved map. They multiply the block sound's normal

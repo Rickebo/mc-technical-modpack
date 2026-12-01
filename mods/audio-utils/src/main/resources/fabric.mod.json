@@ -7,7 +7,9 @@
   "authors": ["Rickebo"],
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.rickebo.audioutils.AudioUtilsClient"]
+    "client": ["dev.rickebo.audioutils.AudioUtilsClient"],
+    "technical_config_hotkeys": ["dev.rickebo.audioutils.TechnicalConfigIntegration"],
+    "technical_config_save": ["dev.rickebo.audioutils.TechnicalConfigIntegration"]
   },
   "mixins": ["audio-utils.mixins.json"],
   "depends": {

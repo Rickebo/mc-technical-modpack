@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "technical_config",
+  "version": "${version}",
+  "name": "Technical Mods Config Hub",
+  "description": "A shared settings hub and navigation for Rickebo's client mods.",
+  "authors": ["Rickebo"],
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.rickebo.technicalconfig.TechnicalConfig"],
+    "technical_config_navigation": ["dev.rickebo.technicalconfig.NavigationProvider"],
+    "technical_config_screen_parent": ["dev.rickebo.technicalconfig.ParentProvider"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "malilib": ">=0.30.2"
+  }
+}

@@ -6,7 +6,11 @@
   "description": "Hotbar tool selection that preserves drop intent, avoids needless wear, and selects swords for hostile combat.",
   "authors": ["Rickebo"],
   "environment": "client",
-  "entrypoints": {"client": ["dev.rickebo.autotool.AutoToolSwitch"]},
+  "entrypoints": {
+    "client": ["dev.rickebo.autotool.AutoToolSwitch"],
+    "technical_config_hotkeys": ["dev.rickebo.autotool.TechnicalConfigIntegration"],
+    "technical_config_save": ["dev.rickebo.autotool.TechnicalConfigIntegration"]
+  },
   "mixins": ["auto-tool-switch.mixins.json"],
   "depends": {"fabricloader": ">=0.20.1", "minecraft": "26.3", "java": ">=25", "fabric-api": "*", "malilib": ">=0.30.2"}
 }

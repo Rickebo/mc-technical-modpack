@@ -6,6 +6,11 @@ Install the standalone release jar in your
 client's `mods/` directory, or use this repository's pack. Nothing is installed
 on a multiplayer server.
 
+When Technical Config is installed, **V+C** opens the shared Technical Mods
+hub. Use its Tools and Hotkeys sections to reach this mod and edit its feature
+keybinds alongside the other client mods. Without the hub, this screen remains
+available from MaLiLib's screen switcher or the standalone **V+C** keybind.
+
 ## Behavior
 
 Selects from the nine hotbar slots when an actual survival block-mining action

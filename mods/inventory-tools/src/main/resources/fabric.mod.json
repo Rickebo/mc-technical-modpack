@@ -6,7 +6,11 @@
   "description": "Client-side chest category sorting, deposits, and inventory stack consolidation.",
   "authors": ["Rickebo"],
   "environment": "client",
-  "entrypoints": {"client": ["dev.rickebo.inventorytools.InventoryTools"]},
+  "entrypoints": {
+    "client": ["dev.rickebo.inventorytools.InventoryTools"],
+    "technical_config_hotkeys": ["dev.rickebo.inventorytools.TechnicalConfigIntegration"],
+    "technical_config_save": ["dev.rickebo.inventorytools.TechnicalConfigIntegration"]
+  },
   "mixins": ["inventory-tools.mixins.json"],
   "depends": {"fabricloader": ">=0.20.1", "minecraft": "26.3", "java": ">=25", "fabric-api": "*", "malilib": ">=0.30.2"}
 }

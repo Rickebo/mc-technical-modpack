@@ -3,6 +3,11 @@
 Client-side inventory sorting and stack consolidation for Minecraft 26.3,
 Fabric Loader 0.20.1, and Fabric API 0.166.2+26.3.
 
+When Technical Config is installed, **V+C** opens the shared Technical Mods
+hub. Its Inventory section opens these settings, and its Hotkeys section
+combines Inventory Tools bindings with the other client mods. Without the hub,
+the standalone **J+C** shortcut and MaLiLib screen switcher remain available.
+
 Open your player inventory and use the small **Sort** button or run
 `/inventorytools sort`. Open the MaLiLib settings with **J, C** or
 `/inventorytools gui`. **Autosort main inventory** can be toggled in the GUI or with

@@ -32,11 +32,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y xvfb mesa-vulkan-drivers
-          for module in auto-tool-switch inventory-tools mob-utils audio-utils; do
+          for module in auto-tool-switch inventory-tools mob-utils audio-utils technical-config; do
             scripts/test-client.sh "$module"
             provided=(--provided-mod-id fabric-api)
             [[ "$module" == mob-utils ]] || provided+=(--provided-mod-id malilib)
-            python scripts/prepare_pack_tests.py --own-mod-id "${module//-/_}" --exclude-mod-id distanthorizons --output ".cache/pack-test-mods/$module" "${provided[@]}"
+            excluded=(--exclude-mod-id distanthorizons)
+            # Existing suites cover the standalone menus; the hub suite covers shared navigation.
+            [[ "$module" == technical-config ]] || excluded+=(--exclude-mod-id technical_config)
+            python scripts/prepare_pack_tests.py --own-mod-id "${module//-/_}" --output ".cache/pack-test-mods/$module" "${excluded[@]}" "${provided[@]}"
             scripts/test-client.sh "$module" -PpackTestMods="$GITHUB_WORKSPACE/.cache/pack-test-mods/$module"
           done
       - name: Verify Mob Utils dedicated server startup and shutdown
