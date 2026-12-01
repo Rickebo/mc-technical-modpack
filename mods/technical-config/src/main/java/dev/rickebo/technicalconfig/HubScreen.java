@@ -78,7 +78,8 @@ public final class HubScreen extends GuiConfigsBase {
         super.removed();
     }
 
-    private void flushPending() {
+    void flushPending() {
+        setActiveKeybindButton(null);
         if (getListWidget() != null) getListWidget().applyPendingModifications();
         HubSettings.saveAll();
         InputEventHandler.getKeybindManager().updateUsedKeys();

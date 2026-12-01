@@ -53,6 +53,7 @@ public final class HubGameTest implements FabricClientGameTest {
                             hub.section() + ", parent=" + hub.getParent() + ", expected=" + originalTitle[0]);
                 firstRoot[0] = hub;
             });
+            verifyActiveRootOpenFlush(context);
 
             boolean fullPack = FabricLoader.getInstance().isModLoaded("auto_tool_switch") &&
                     FabricLoader.getInstance().isModLoaded("inventory_tools") &&
@@ -250,6 +251,39 @@ public final class HubGameTest implements FabricClientGameTest {
                     throw new AssertionError("Mob action did not prefill the existing command: " + value);
             });
         }
+    }
+
+    private static void verifyActiveRootOpenFlush(ClientGameTestContext context) {
+        context.runOnClient(mc -> clickButton((GuiBase) mc.gui.screen(), "Hotkeys"));
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            HubScreen hub = (HubScreen) mc.gui.screen();
+            String original = HubSettings.OPEN.getKeybind().getStringValue();
+            for (Object widget : (List<?>) field(row(hub, "openConfigGui"), "subWidgets")) {
+                if (!widget.getClass().getSimpleName().equals("ConfigButtonKeybind")) continue;
+                var button = (fi.dy.masa.malilib.gui.widgets.WidgetBase) widget;
+                var event = new MouseButtonEvent(button.getX() + button.getWidth() / 2d,
+                        button.getY() + button.getHeight() / 2d,
+                        new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+                hub.onMouseClicked(event, false);
+                hub.onMouseReleased(event);
+                hub.onKeyTyped(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F6, 0, 0));
+                if (field(hub, "activeKeybindButton") == null
+                        || !HubSettings.OPEN.getKeybind().getStringValue().equals("F6"))
+                    throw new AssertionError("Fixture did not leave an edited key capture active");
+                HubNavigation.open();
+                if (mc.gui.screen() != hub || hub.section() != HubNavigation.Section.OVERVIEW)
+                    throw new AssertionError("Shared open did not reuse the active root");
+                assertFileContains(configPath("technical-config.json"), "F6",
+                        "Shared open discarded the active root's unsaved key edit");
+                if (field(hub, "activeKeybindButton") != null)
+                    throw new AssertionError("Key capture survived a shared-root page change");
+                HubSettings.OPEN.getKeybind().setValueFromString(original);
+                HubSettings.saveAll();
+                return;
+            }
+            throw new AssertionError("Hub open key capture widget was missing");
+        });
     }
 
     private static void verifyRecoveryCommand(ClientGameTestContext context, String command) {

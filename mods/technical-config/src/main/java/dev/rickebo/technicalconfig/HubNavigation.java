@@ -66,6 +66,7 @@ public final class HubNavigation {
         HubScreen activeRoot = activeRootFor(current);
         if (activeRoot != null) root = activeRoot;
         else root = new HubScreen(parentOutsideOurScreens(current));
+        if (current == root) root.flushPending();
         root.show(Section.OVERVIEW, false);
         if (Minecraft.getInstance().gui.screen() != root) GuiBase.openGui(root);
         else root.refreshPage();
