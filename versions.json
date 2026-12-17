@@ -1,53 +1,43 @@
 {
   "pack_version": "0.1.0",
-  "minecraft": "26.3",
+  "minecraft": "26.4.1",
   "fabric_loader": "0.20.1",
   "java": 25,
   "mods": [
     {
       "id": "carpet",
       "name": "Carpet Mod",
-      "version": "26.3+v260915",
+      "version": "26.4",
       "project_id": "TQTTVgYE",
-      "version_id": "yt9oDFOj",
-      "filename": "fabric-carpet-26.3+v260915.jar",
-      "url": "https://cdn.modrinth.com/data/TQTTVgYE/versions/yt9oDFOj/fabric-carpet-26.3%2Bv260915.jar",
-      "sha512": "7a479ba69eb5049cb94365d5044bd58c9f970c50b3484861fe3675f1917f7c99c1b1f50a5e01bdd9ded940d76a995539009a3656e05be2f513f20ec14de991a7"
-    },
-    {
-      "id": "distanthorizons",
-      "name": "Distant Horizons",
-      "version": "3.3.4",
-      "project_id": "uCdwusMi",
-      "version_id": "TGgEbP9A",
-      "filename": "DistantHorizons-3.3.4-26.3-fabric-neoforge.jar",
-      "url": "https://cdn.modrinth.com/data/uCdwusMi/versions/TGgEbP9A/DistantHorizons-3.3.4-26.3-fabric-neoforge.jar",
-      "sha512": "0b90b1b08d99974bfc3c8e86b2ceb252e2f91715ed66b925004c28335fb44e1bddbbb6b8043e4d4d53c87ed247789cd1788b1ba4e3f4394efe154e0c59cff236"
+      "version_id": "njLz4gX0",
+      "filename": "fabric-carpet-26.4+v261209.jar",
+      "url": "https://cdn.modrinth.com/data/TQTTVgYE/versions/njLz4gX0/fabric-carpet-26.4%2Bv261209.jar",
+      "sha512": "527932f802bcc5398a4b9163109f51d6b09a4441dbad737a9ec23fca381bc29a86372128fb4fa42169133d0d0026f08d5e1784c0f5bd2f72cb3511d581e0f4c9"
     },
     {
       "id": "entityculling",
       "name": "EntityCulling",
-      "version": "1.12.2",
+      "version": "1.12.3",
       "project_id": "NNAgCjsB",
-      "version_id": "42iHT1ru",
-      "filename": "entityculling-fabric-1.12.2-mc26.3.jar",
-      "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/42iHT1ru/entityculling-fabric-1.12.2-mc26.3.jar",
-      "sha512": "501bd756285ebbd887a63d57c4680da5d7b21877b07928ed6cbd33c354ecb7a288f1d62d60d83e6b7ffb22406ee3b1b53ec874a05f0daba790392fbf0a5c7d0c"
+      "version_id": "kPeEL9g4",
+      "filename": "entityculling-fabric-1.12.3-mc26.4.jar",
+      "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/kPeEL9g4/entityculling-fabric-1.12.3-mc26.4.jar",
+      "sha512": "5daf2bded02d9c6648bea87febe9d2d5a870b66c36057543126bfb16efe10201ade14fd86a0627c4216f080c2f1cee405217205595d0cba51ef593e5de39d44f"
     },
     {
       "id": "fabric-api",
       "name": "Fabric API",
-      "version": "0.166.2+26.3",
+      "version": "0.169.5+26.4.1",
       "project_id": "P7dR8mSH",
-      "version_id": "Zns5SSRA",
-      "filename": "fabric-api-0.166.2+26.3.jar",
-      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/Zns5SSRA/fabric-api-0.166.2%2B26.3.jar",
-      "sha512": "fb686a9fa923248328107a12498229d6951e316257f18b7d0e4cbd6885ba447ed50a44076a8a5ba47cfe2043b329db3587ab000aeab1face26b2587a5d4ba6b5"
+      "version_id": "tqkeSlzt",
+      "filename": "fabric-api-0.169.5+26.4.1.jar",
+      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/tqkeSlzt/fabric-api-0.169.5%2B26.4.1.jar",
+      "sha512": "18d5126a2fa03c64a53cb04f37f30e860a5aab08f90ab6bcae4ed15f3cf93458053cf95f7ea2ee9ea1e43395eff07c14c5b26e45fd353ae151a8e8d608ad5527"
     },
     {
       "id": "ferritecore",
       "name": "FerriteCore",
-      "version": "9.0.0",
+      "version": "9.0.0-fabric",
       "project_id": "uXXizFIs",
       "version_id": "d5ddUdiB",
       "filename": "ferritecore-9.0.0-fabric.jar",
@@ -57,102 +47,102 @@
     {
       "id": "immediatelyfast",
       "name": "ImmediatelyFast",
-      "version": "1.17.1+26.3",
+      "version": "1.18.0+26.4-fabric",
       "project_id": "5ZwdcRci",
-      "version_id": "3MP9UR23",
-      "filename": "ImmediatelyFast-Fabric-1.17.1+26.3.jar",
-      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/3MP9UR23/ImmediatelyFast-Fabric-1.17.1%2B26.3.jar",
-      "sha512": "8e139589fd995bce3d485a34d92a07243964212f7ed2e4fc2f6de5b9a74d0f59b03252e7ce40c64e006cf3e21bed5de27b830d33ef048b286e041f6178ad8428"
+      "version_id": "VMPIPJjH",
+      "filename": "ImmediatelyFast-Fabric-1.18.0+26.4.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/VMPIPJjH/ImmediatelyFast-Fabric-1.18.0%2B26.4.jar",
+      "sha512": "b17df2327e6053c9568cbee7bcd0f283b93f9520ebc70b5cfcd1499261ef8253d6216d932b1a288b561b2809c35804688df7f6948dae16f55a733d0b8be9895f"
     },
     {
       "id": "itemscroller",
       "name": "Item Scroller",
-      "version": "0.33.1",
+      "version": "0.34.1",
       "project_id": "JygyCSA4",
-      "version_id": "MvoqaGhE",
-      "filename": "itemscroller-fabric-26.3-0.33.1.jar",
-      "url": "https://cdn.modrinth.com/data/JygyCSA4/versions/MvoqaGhE/itemscroller-fabric-26.3-0.33.1.jar",
-      "sha512": "1ef7eb99fbe3d44edb5ccc1881cdf3f4acb2fe8f9a54b1209c20c803a31b7a6d8832ab5a4b85e96d2d70014692e77ab15d178634a1d49acbbce15726e4c02c26"
+      "version_id": "MTC2GeM8",
+      "filename": "itemscroller-fabric-26.4-0.34.1.jar",
+      "url": "https://cdn.modrinth.com/data/JygyCSA4/versions/MTC2GeM8/itemscroller-fabric-26.4-0.34.1.jar",
+      "sha512": "66bb2d8af34636aa0d18de45bad6bfb205620ee0cefd5b175ca54f93b8fdba717966ffebb7acd7976331bc7bffe41ec24189145a61926538239d32473af758a2"
     },
     {
       "id": "litematica",
       "name": "Litematica",
-      "version": "0.29.1",
+      "version": "0.30.0",
       "project_id": "bEpr0Arc",
-      "version_id": "ZqV316KY",
-      "filename": "litematica-fabric-26.3-0.29.1.jar",
-      "url": "https://cdn.modrinth.com/data/bEpr0Arc/versions/ZqV316KY/litematica-fabric-26.3-0.29.1.jar",
-      "sha512": "45a8d468463afb97b3fc72efa168024ad69e670e77f5455ecf588583434a1787b32795edf5236579c32c828b02873efb39a4808caa08bbbaf1d8b6b090b160c3"
+      "version_id": "HY9kZb7x",
+      "filename": "litematica-fabric-26.4-0.30.0.jar",
+      "url": "https://cdn.modrinth.com/data/bEpr0Arc/versions/HY9kZb7x/litematica-fabric-26.4-0.30.0.jar",
+      "sha512": "67248457eacde4f0909a5950ed304dfa23aee6055542f3e433741be8bcb260bde0944c4062c4d658092622229ee4b1ae9cbc5637a95bc3c8874b0ffa1bff750b"
     },
     {
       "id": "lithium",
       "name": "Lithium",
-      "version": "0.26.4+mc26.3",
+      "version": "mc26.4-0.27.1-fabric",
       "project_id": "gvQqBUqZ",
-      "version_id": "Lal8mJGR",
-      "filename": "lithium-fabric-0.26.4+mc26.3.jar",
-      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/Lal8mJGR/lithium-fabric-0.26.4%2Bmc26.3.jar",
-      "sha512": "033f85813b0bcafe848a55dd741b9b1a30685dcdf774a922507bf63716b16bfd0fc12856ffc4ca3c76a36f6dc73310a7dfdc4b6dc9e35c21a4482627b1d30b85"
+      "version_id": "8yeb3Imo",
+      "filename": "lithium-fabric-0.27.1+mc26.4.jar",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/8yeb3Imo/lithium-fabric-0.27.1%2Bmc26.4.jar",
+      "sha512": "fa48f8b2626f7186eb8764dd29e946f489e0b158696e69e1626a204b0036d1d95964f50f774ab18097ed4b71ffeafd6b9d1b1fb8ca10eaa1eec10d1ca2b2599a"
     },
     {
       "id": "malilib",
       "name": "MaLiLib",
-      "version": "0.30.2",
+      "version": "0.31.0",
       "project_id": "GcWjdA9I",
-      "version_id": "JX9bESec",
-      "filename": "malilib-fabric-26.3-0.30.2.jar",
-      "url": "https://cdn.modrinth.com/data/GcWjdA9I/versions/JX9bESec/malilib-fabric-26.3-0.30.2.jar",
-      "sha512": "8f17a5d70cb2f461aeb540f4a99de01c3351f8d3678d902d3d00cfe5d10c039fdc111c1079fe23aacb7936b793ad1cd045a8dc3a9e7926865820c254d92345b8"
+      "version_id": "gWgYWYFw",
+      "filename": "malilib-fabric-26.4-0.31.0.jar",
+      "url": "https://cdn.modrinth.com/data/GcWjdA9I/versions/gWgYWYFw/malilib-fabric-26.4-0.31.0.jar",
+      "sha512": "c820c4c5e34fd23f3d5de9b430af9dc82318fbfa222fef773e588f48fb4f1eb553f6ca8fe963fd21a3529423d60b52d068fa1e56f7308aed335461b88a89f583"
     },
     {
       "id": "minihud",
       "name": "MiniHUD",
-      "version": "0.41.2",
+      "version": "0.42.0",
       "project_id": "UMxybHE8",
-      "version_id": "WfIgkxnf",
-      "filename": "minihud-fabric-26.3-0.41.2.jar",
-      "url": "https://cdn.modrinth.com/data/UMxybHE8/versions/WfIgkxnf/minihud-fabric-26.3-0.41.2.jar",
-      "sha512": "bc69152a78b4b70c065415ff6695cf5285d769e33e8dbc2109d645c012cc811b55349966bf4598edaa514869caed1fdd38e17507239410f76740d7fd66b8c518"
+      "version_id": "LPgdar0Y",
+      "filename": "minihud-fabric-26.4-0.42.0.jar",
+      "url": "https://cdn.modrinth.com/data/UMxybHE8/versions/LPgdar0Y/minihud-fabric-26.4-0.42.0.jar",
+      "sha512": "69f066a5852cd207903296950e89bf700eb7e8f4c9488bddb19417755841b46fb33fa31a743b4fb5603cf0344ddf4a5be6f8a9a6109e37e36bfdea13656a6a49"
     },
     {
       "id": "sodium",
       "name": "Sodium",
-      "version": "0.9.3+mc26.3",
+      "version": "mc26.4-0.9.4-fabric",
       "project_id": "AANobbMI",
-      "version_id": "tFcTKXDx",
-      "filename": "sodium-fabric-0.9.3+mc26.3.jar",
-      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/tFcTKXDx/sodium-fabric-0.9.3%2Bmc26.3.jar",
-      "sha512": "fa087631e4677b571336974452ba2d21360c4f844325c1fe1695ee3907c3679212aea9081405c6793d55930b88661d62b615342453719a27cf11184946603dc4"
+      "version_id": "Q5eO2uNw",
+      "filename": "sodium-fabric-0.9.4+mc26.4.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/Q5eO2uNw/sodium-fabric-0.9.4%2Bmc26.4.jar",
+      "sha512": "e4dea8840af5397584f0b665b6acc551ce0170e41f47428b11f18755269203c7ab3133d89e171ea28af14dfdad279e328252246e7d1d137315e258df6cb3f391"
     },
     {
       "id": "tweakeroo",
       "name": "Tweakeroo",
-      "version": "0.30.1",
+      "version": "0.31.1",
       "project_id": "t5wuYk45",
-      "version_id": "fWxKATn6",
-      "filename": "tweakeroo-fabric-26.3-0.30.1.jar",
-      "url": "https://cdn.modrinth.com/data/t5wuYk45/versions/fWxKATn6/tweakeroo-fabric-26.3-0.30.1.jar",
-      "sha512": "190304ffcbee51ef7e6606fbb1060032fdebe78d3bcc2c60e84876f434b696c27fb2f8302c1179467f4622312bdfc609d31209e91b098fe5a61fc0148f0bdeb5"
+      "version_id": "735prV7V",
+      "filename": "tweakeroo-fabric-26.4-0.31.1.jar",
+      "url": "https://cdn.modrinth.com/data/t5wuYk45/versions/735prV7V/tweakeroo-fabric-26.4-0.31.1.jar",
+      "sha512": "45c59bc5a2e917bdc60767f9869018bee190b41518f39629c99a38a98212b96c23f0ee87ab48e8bf5d5d54eb3a2bf0d3ad77383ab99631eb130cc71e8b2cb738"
     },
     {
       "id": "xaerominimap",
       "name": "Xaero's Minimap",
-      "version": "26.6.2",
+      "version": "fabric-26.4-26.6.4",
       "project_id": "1bokaNcj",
-      "version_id": "MfxfgXaO",
-      "filename": "xaerominimap-fabric-26.3-26.6.2.jar",
-      "url": "https://cdn.modrinth.com/data/1bokaNcj/versions/MfxfgXaO/xaerominimap-fabric-26.3-26.6.2.jar",
-      "sha512": "edf57b80cfe0e0fe229728a6babc3b25c364c07a0406bcdb3a21f73fc225b98954c68ff456c7b1af3182c48512f29d47238ddc501dbfd5eaca0a4609fddcc280"
+      "version_id": "RtnsXSIr",
+      "filename": "xaerominimap-fabric-26.4-26.6.4.jar",
+      "url": "https://cdn.modrinth.com/data/1bokaNcj/versions/RtnsXSIr/xaerominimap-fabric-26.4-26.6.4.jar",
+      "sha512": "b1e70dd1cc21a1e23e593f7ba32eb6ee11c596b8b501f9341fad7c774c0e1590f51c429c599fb7c9cc3b051a88552a40e2a86cf81fac3eb7a8d8c6832cceaa65"
     },
     {
       "id": "xaeroworldmap",
       "name": "Xaero's World Map",
-      "version": "1.47.2",
+      "version": "fabric-26.4-1.47.5",
       "project_id": "NcUtCpym",
-      "version_id": "VM8lNSSM",
-      "filename": "xaeroworldmap-fabric-26.3-1.47.2.jar",
-      "url": "https://cdn.modrinth.com/data/NcUtCpym/versions/VM8lNSSM/xaeroworldmap-fabric-26.3-1.47.2.jar",
-      "sha512": "cac3c0fb3121ddebc7f073571dcbce5f1811ca001ea94ef03c1da667e8a3413144f570c4b593f632358eff98fa138631ed7907fd1bd5da7d43c037ea782125fb"
+      "version_id": "b2k8JmOb",
+      "filename": "xaeroworldmap-fabric-26.4-1.47.5.jar",
+      "url": "https://cdn.modrinth.com/data/NcUtCpym/versions/b2k8JmOb/xaeroworldmap-fabric-26.4-1.47.5.jar",
+      "sha512": "b1962ad227bedc3249bd0cf536f5b22f020a80eb8af15a7e2ed81a98842484723d93a78aab115a9d3933a01e683bcf7896e30f8a4e9b0a898228e08b2de32378"
     }
   ]
 }
