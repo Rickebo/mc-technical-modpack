@@ -1,7 +1,10 @@
 package dev.rickebo.mobutils;
 
+import java.util.function.Predicate;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
@@ -27,19 +30,22 @@ import static net.minecraft.commands.Commands.literal;
 final class VillagerTrades {
     private VillagerTrades() {}
 
+    private static final Predicate<CommandSourceStack> PLAYER_ONLY = PermissionPredicates.custom(
+            context -> context.type() == PermissionContext.Type.PLAYER, false);
+
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("mobutils")
-                .then(literal("select").requires(CommandSourceStack::isPlayer)
+                .then(literal("select").requires(PLAYER_ONLY)
                         .executes(context -> VillagerSelection.selectAimed(context.getSource().getPlayerOrException())))
-                .then(literal("clear").requires(CommandSourceStack::isPlayer)
+                .then(literal("clear").requires(PLAYER_ONLY)
                         .executes(context -> VillagerSelection.select(context.getSource().getPlayerOrException(), -1)))
                 .then(literal("trade")
-                        .requires(CommandSourceStack::isPlayer)
+                        .requires(PLAYER_ONLY)
                         .then(argument("enchantment", IdentifierArgument.id())
-                                .then(argument("level", IntegerArgumentType.integer(1, 255))
+                                .then(argument("level", IntegerArgument.integer(1, 255))
                                         .executes(context -> assign(context.getSource(),
                                                 context.getArgument("enchantment", Identifier.class).toString(),
-                                                IntegerArgumentType.getInteger(context, "level")))))));
+                                                IntegerArgument.getInteger(context, "level")))))));
     }
 
     private static int assign(CommandSourceStack source, String enchantmentName, int level) {
