@@ -246,7 +246,7 @@ public final class GuiGameTest implements FabricClientGameTest {
         // Fabric injects into KeyboardHandler after SDL's event pump. Supply the
         // pressed-state prelude that MaLiLib normally receives from that pump.
         context.runOnClient(mc -> fi.dy.masa.malilib.hotkeys.KeybindMulti.onKeyInputPre(
-                new net.minecraft.client.input.KeyEvent(key, 0, 0), action));
+                new net.minecraft.client.input.KeyEvent(key, 0, 0, false), action));
     }
 
     private static String overlayMessage(net.minecraft.client.Minecraft mc) {

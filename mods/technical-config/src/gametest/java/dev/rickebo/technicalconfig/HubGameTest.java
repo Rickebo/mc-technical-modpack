@@ -267,7 +267,7 @@ public final class HubGameTest implements FabricClientGameTest {
                         new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
                 hub.onMouseClicked(event, false);
                 hub.onMouseReleased(event);
-                hub.onKeyTyped(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F6, 0, 0));
+                hub.onKeyTyped(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F6, 0, 0, false));
                 if (field(hub, "activeKeybindButton") == null
                         || !HubSettings.OPEN.getKeybind().getStringValue().equals("F6"))
                     throw new AssertionError("Fixture did not leave an edited key capture active");
@@ -375,7 +375,7 @@ public final class HubGameTest implements FabricClientGameTest {
 
     private static void preKey(ClientGameTestContext context, int key, int action) {
         fi.dy.masa.malilib.hotkeys.KeybindMulti.onKeyInputPre(
-                new net.minecraft.client.input.KeyEvent(key, 0, 0), action);
+                new net.minecraft.client.input.KeyEvent(key, 0, 0, false), action);
     }
 
     private static Path configPath(String name) {
