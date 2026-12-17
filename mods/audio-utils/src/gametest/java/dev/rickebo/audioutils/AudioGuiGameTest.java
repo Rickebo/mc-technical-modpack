@@ -161,7 +161,7 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
 
     private static void preKey(ClientGameTestContext context, int key, int action) {
         context.runOnClient(mc -> fi.dy.masa.malilib.hotkeys.KeybindMulti.onKeyInputPre(
-                new net.minecraft.client.input.KeyEvent(key, 0, 0), action));
+                new net.minecraft.client.input.KeyEvent(key, 0, 0, false), action));
     }
 
     private static Object field(Object owner, String name) {

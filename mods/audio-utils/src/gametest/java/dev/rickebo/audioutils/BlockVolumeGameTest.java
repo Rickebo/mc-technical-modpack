@@ -74,7 +74,7 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
             float launchMuted = playLevelEvent(context, () -> {
                 server.runOnServer(s -> connection.getServerLevel().levelEvent(null, 1002, DISPENSER, 0));
                 connection.waitForClientboundPackets();
-            }, DISPENSER, SoundEvents.DISPENSER_LAUNCH, "minecraft:dispenser", 0);
+            }, DISPENSER, SoundEvents.DISPENSER_LAUNCH.value(), "minecraft:dispenser", 0);
             if (launchMuted != 0.0F)
                 throw new AssertionError("0% dispenser volume did not suppress projectile-launch event: " + launchMuted);
 

@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Resolves block sounds only when the current client blockstate makes the source unambiguous. */
@@ -30,7 +31,7 @@ public final class BlockSoundAttribution {
         // event position is exact, so the current state distinguishes the two safely.
         Identifier event = sound.getIdentifier();
         String blockId = specialBlockId(event, state);
-        if (blockId == null && matchesCurrentSoundType(event, state))
+        if (blockId == null && matchesCurrentSounds(event, state.getSounds(client.level)))
             blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         return blockId == null ? 1.0F : config.getBlockVolume(blockId) / 100.0F;
     }
@@ -40,7 +41,7 @@ public final class BlockSoundAttribution {
             if (state.is(Blocks.DISPENSER) || state.is(Blocks.DROPPER))
                 return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         }
-        if (is(event, SoundEvents.DISPENSER_LAUNCH) && state.is(Blocks.DISPENSER))
+        if (is(event, SoundEvents.DISPENSER_LAUNCH.value()) && state.is(Blocks.DISPENSER))
             return "minecraft:dispenser";
         if (is(event, SoundEvents.LEVER_CLICK) && state.is(Blocks.LEVER))
             return "minecraft:lever";
@@ -50,13 +51,12 @@ public final class BlockSoundAttribution {
         return null;
     }
 
-    private static boolean matchesCurrentSoundType(Identifier event, BlockState state) {
-        var type = state.getSoundType();
-        return event.equals(type.getStepSound().location())
-                || event.equals(type.getBreakSound().location())
-                || event.equals(type.getPlaceSound().location())
-                || event.equals(type.getHitSound().location())
-                || event.equals(type.getFallSound().location());
+    private static boolean matchesCurrentSounds(Identifier event, BlockSoundSet sounds) {
+        return sounds.stepSound().filter(sound -> is(event, sound.value())).isPresent()
+                || sounds.breakSound().filter(sound -> is(event, sound.value())).isPresent()
+                || sounds.placeSound().filter(sound -> is(event, sound.value())).isPresent()
+                || sounds.hitSound().filter(sound -> is(event, sound.value())).isPresent()
+                || sounds.fallSound().filter(sound -> is(event, sound.value())).isPresent();
     }
 
     private static boolean is(Identifier id, SoundEvent event) {
