@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import zipfile
 
-SHA1 = "e877b6a07acd633fb3bb475002175cec036e7b87"
+SHA1 = "c51ee711a01fe08367403248f57ab6be85b372ac"
 
 
 def simplify(value, silk, shears, cluster):
@@ -57,7 +57,7 @@ def simplify(value, silk, shears, cluster):
 
 def generate(jar):
     if hashlib.sha1(jar.read_bytes()).hexdigest() != SHA1:
-        raise ValueError("Expected the reviewed Minecraft 26.3 client artifact")
+        raise ValueError("Expected the reviewed Minecraft 26.4.1 client artifact")
     profiles = {}
     with zipfile.ZipFile(jar) as archive:
         for name in sorted(archive.namelist()):
@@ -71,7 +71,7 @@ def generate(jar):
                 entries.append({"signature": hashlib.sha256(text.encode()).hexdigest(),
                                 "fortune": "minecraft:fortune" in text})
             profiles["minecraft:" + Path(name).stem] = entries
-    return {"minecraft": "26.3", "client_sha1": SHA1, "profiles": profiles}
+    return {"minecraft": "26.4.1", "client_sha1": SHA1, "profiles": profiles}
 
 
 if __name__ == "__main__":
