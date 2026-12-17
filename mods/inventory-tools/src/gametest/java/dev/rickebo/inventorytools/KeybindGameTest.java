@@ -59,10 +59,10 @@ public final class KeybindGameTest implements FabricClientGameTest {
                     } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
                 });
                 context.runOnClient(mc -> fi.dy.masa.malilib.hotkeys.KeybindMulti.onKeyInputPre(
-                        new KeyEvent(InputConstants.KEY_F7, 0, 0), 1));
+                        new KeyEvent(InputConstants.KEY_F7, 0, 0, false), 1));
                 context.getInput().holdKey(InputConstants.KEY_F7);
                 context.runOnClient(mc -> fi.dy.masa.malilib.hotkeys.KeybindMulti.onKeyInputPre(
-                        new KeyEvent(InputConstants.KEY_F7, 0, 0), 0));
+                        new KeyEvent(InputConstants.KEY_F7, 0, 0, false), 0));
                 context.getInput().releaseKey(InputConstants.KEY_F7);
                 context.waitTick();
                 context.getInput().pressKey(InputConstants.KEY_ESCAPE);
