@@ -3,11 +3,13 @@ package dev.rickebo.inventorytools;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.UUID;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -17,6 +19,8 @@ import org.slf4j.LoggerFactory;
 
 /** Explicitly invoked, world-scoped journal for a cargo vacancy or borrowed player stack. */
 final class ChestRecoveryJournal {
+    private static final String MULTIPLAYER_FINGERPRINT_NAMESPACE = "inventory-tools:chest-recovery:multiplayer:v2";
+
     private ChestRecoveryJournal() { }
 
     record Entry(String fingerprint, String dimension, int scratchSlot, BlockPos anchor, int anchorSlot,
@@ -42,26 +46,49 @@ final class ChestRecoveryJournal {
     static String fingerprint(Minecraft mc) {
         if (mc.player == null || mc.level == null) return null;
         try {
-            String origin;
+            UUID playerId = mc.player.getUUID();
             if (mc.hasSingleplayerServer()) {
                 var server = mc.getSingleplayerServer();
                 if (server == null) return null;
-                origin = "singleplayer:" + server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                var serverLevel = server.getLevel(mc.level.dimension());
+                if (serverLevel == null) return null;
+                Path worldPath = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
                         .toAbsolutePath().normalize();
-            } else {
-                var server = mc.getCurrentServer();
-                if (server == null || server.ip == null || server.ip.isBlank()) return null;
-                origin = "server:" + server.ip.trim().toLowerCase(java.util.Locale.ROOT);
+                long biomeZoomSeed = net.minecraft.world.level.biome.BiomeManager.obfuscateSeed(serverLevel.getSeed());
+                return singleplayerFingerprint(worldPath, playerId, biomeZoomSeed);
             }
-            long seed = ((dev.rickebo.inventorytools.mixin.BiomeManagerAccessor) (Object) mc.level.getBiomeManager())
-                    .inventorytools$biomeZoomSeed();
-            String identity = origin + "|" + mc.player.getUUID() + "|" + Long.toUnsignedString(seed);
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
+
+            var server = mc.getCurrentServer();
+            if (server == null || server.ip == null || server.ip.isBlank()) return null;
+            return multiplayerFingerprint(server.ip, playerId);
         } catch (Exception e) {
             LoggerFactory.getLogger("inventory-tools").warn("Could not identify the current recovery world", e);
             return null;
         }
+    }
+
+    static String singleplayerFingerprint(Path worldPath, UUID playerId, long biomeZoomSeed) throws Exception {
+        String origin = "singleplayer:" + worldPath.toAbsolutePath().normalize();
+        String identity = origin + "|" + playerId + "|" + Long.toUnsignedString(biomeZoomSeed);
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(hash);
+    }
+
+    static String multiplayerFingerprint(String serverAddress, UUID playerId) throws Exception {
+        if (serverAddress == null || serverAddress.isBlank() || playerId == null) return null;
+
+        String normalizedAddress = serverAddress.trim().toLowerCase(java.util.Locale.ROOT);
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        updateLengthPrefixed(digest, MULTIPLAYER_FINGERPRINT_NAMESPACE);
+        updateLengthPrefixed(digest, normalizedAddress);
+        updateLengthPrefixed(digest, playerId.toString());
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static void updateLengthPrefixed(MessageDigest digest, String value) {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+        digest.update(bytes);
     }
 
     static Entry load(Minecraft mc) {
