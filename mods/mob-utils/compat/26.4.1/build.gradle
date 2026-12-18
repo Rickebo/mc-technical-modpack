@@ -6,15 +6,35 @@ repositories {
     mavenCentral()
 }
 
-def compatArtifact = providers.gradleProperty('compatArtifact')
-        .orElse(file('../../build/libs/mob-utils-0.2.0-dev.jar').absolutePath)
-        .get()
+def mobUtilsProjectDir = file('../..')
+def mobUtilsProperties = new Properties()
+new File(mobUtilsProjectDir, 'gradle.properties').withInputStream { mobUtilsProperties.load(it) }
+def defaultCompatArtifact = new File(mobUtilsProjectDir,
+        "build/libs/mob-utils-${mobUtilsProperties.getProperty('mod_version')}.jar")
+def compatArtifactOverride = providers.gradleProperty('compatArtifact')
+def compatArtifact = compatArtifactOverride.orElse(defaultCompatArtifact.absolutePath).get()
 
 dependencies {
     minecraft 'com.mojang:minecraft:26.4.1'
     implementation 'net.fabricmc:fabric-loader:0.20.1'
     implementation 'net.fabricmc.fabric-api:fabric-api:0.169.5+26.4.1'
     implementation files(compatArtifact)
+}
+
+if (!project.hasProperty('compatArtifact')) {
+    def buildMobUtilsArtifact = tasks.register('buildMobUtilsArtifact', Exec) {
+        workingDir mobUtilsProjectDir
+        commandLine new File(mobUtilsProjectDir, 'gradlew').absolutePath, 'jar', '--console=plain'
+        inputs.files(fileTree(mobUtilsProjectDir) {
+            include 'src/main/**', 'build.gradle', 'gradle.properties', 'settings.gradle'
+        })
+        outputs.file(defaultCompatArtifact)
+    }
+    tasks.withType(JavaCompile).configureEach {
+        if (name == 'compileGametestJava') {
+            dependsOn(buildMobUtilsArtifact)
+        }
+    }
 }
 
 sourceSets.main.java.setSrcDirs([])
