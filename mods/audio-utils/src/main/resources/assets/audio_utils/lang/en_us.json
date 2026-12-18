@@ -3,7 +3,15 @@
   "audio_utils.hotkeys.category": "Audio Utils hotkeys",
   "audio_utils.config.name.enabled": "Enabled",
   "audio_utils.config.prettyName.enabled": "Enabled",
-  "audio_utils.config.comment.enabled": "Mute sounds from selected entity types. Muted entity sounds stop immediately; player, block, music, and UI audio stay enabled.",
+  "audio_utils.config.comment.enabled": "Enable or disable selected entity muting and volume adjustments for individual blocks and other effects. Muted entity sounds stop immediately; music and UI audio stay enabled.",
+  "audio_utils.config.sound.experience_orb_pickup": "XP Orb Pickup",
+  "audio_utils.config.sound.player_levelup": "Level Up",
+  "audio_utils.config.sound.item_pickup": "Item Pickup",
+  "audio_utils.config.sound.item_break": "Item Break",
+  "audio_utils.config.sound.shield_block": "Shield Block",
+  "audio_utils.config.sound.totem_use": "Totem Activation",
+  "audio_utils.config.sound.generic_eat": "Eating",
+  "audio_utils.config.sound.generic_drink": "Drinking",
   "audio_utils.config.name.openConfigGui": "Open settings",
   "audio_utils.config.prettyName.openConfigGui": "Open settings"
 }
