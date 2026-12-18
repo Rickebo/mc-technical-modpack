@@ -169,8 +169,16 @@ public final class ChestAutomation {
         if (!markingDeposit) return false;
         if (!(screen instanceof InventoryScreen) || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
         Minecraft mc = Minecraft.getInstance();
-        Slot slot = ((dev.rickebo.inventorytools.mixin.AbstractContainerScreenAccessor) screen)
-                .inventorytools$getHoveredSlot(event.x(), event.y());
+        var accessor = (dev.rickebo.inventorytools.mixin.AbstractContainerScreenAccessor) screen;
+        Slot slot = null;
+        for (var group : accessor.inventorytools$slotGroups()) {
+            for (var widget : group.children()) {
+                if (!widget.isMouseOver(event.x(), event.y())) continue;
+                slot = widget.slot();
+                break;
+            }
+            if (slot != null) break;
+        }
         if (slot == null || mc.player == null || slot.container != mc.player.getInventory()) return true;
         int inventorySlot = slot.getContainerSlot();
         if (inventorySlot < 0 || inventorySlot > 35 || slot.getItem().isEmpty()) return true;

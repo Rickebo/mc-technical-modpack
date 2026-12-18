@@ -10,10 +10,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(InventoryScreen.class)
+@Mixin(AbstractContainerScreen.class)
 public abstract class InventoryScreenMixin {
     @Inject(method = "init", at = @At("TAIL"))
     private void inventorytools$addSortButton(CallbackInfo ci) {
+        if (!((Object) this instanceof InventoryScreen)) return;
         var button = Button.builder(Component.translatable("inventory_tools.button.sort"),
                 clicked -> InventoryTools.INSTANCE.sortFromInventoryScreen())
                 .bounds(((AbstractContainerScreenAccessor) this).inventorytools$leftPos()
