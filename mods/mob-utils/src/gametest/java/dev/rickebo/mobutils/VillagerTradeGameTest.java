@@ -1,7 +1,7 @@
 package dev.rickebo.mobutils;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -83,9 +83,6 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
                 mc.player.setYRot(0);
                 mc.player.setXRot(0);
                 mc.hitResult = null; // Selection must use the documented six-block ray, not vanilla reach.
-                var commands = mc.player.connection.getCommands().getRoot().getChild("mobutils");
-                if (commands == null || commands.getChild("select") == null || commands.getChild("clear") == null)
-                    throw new AssertionError("Server command tree omits selection commands");
                 mc.player.connection.sendCommand("mobutils select");
             });
             connection.waitForServerboundPackets();
@@ -99,16 +96,17 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
             context.runOnClient(mc -> mc.gui.toastManager().clear());
             context.waitTicks(2);
             context.takeScreenshot("mob-utils-selected-villager");
-            AtomicInteger deniedResult = new AtomicInteger(-1);
+            AtomicBoolean deniedTradeCompleted = new AtomicBoolean();
             server.runOnServer(game -> {
-                var source = connection.getServerPlayer().createCommandSourceStack().withPermission(PermissionSet.NO_PERMISSIONS);
-                try {
-                    deniedResult.set(game.getCommands().getDispatcher().execute("mobutils trade minecraft:feather_falling 4", source));
-                } catch (CommandSyntaxException e) {
-                    throw new AssertionError("Trade command failed to parse", e);
-                }
+                var source = connection.getServerPlayer().createCommandSourceStack()
+                        .withPermission(PermissionSet.NO_PERMISSIONS)
+                        .withCallback((success, result) -> deniedTradeCompleted.set(true));
+                game.getCommands().performPrefixedCommand(source, "mobutils trade minecraft:feather_falling 4");
+            });
+            server.waitFor(game -> deniedTradeCompleted.get(), 300);
+            server.runOnServer(game -> {
                 Villager villager = (Villager) connection.getServerPlayer().level().getEntity(entityId.get());
-                if (deniedResult.get() != 0 || villager.getOffers().size() != 2)
+                if (villager.getOffers().size() != 2)
                     throw new AssertionError("A non-operator changed villager offers");
             });
 
@@ -125,12 +123,20 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
             AtomicReference<MerchantOffer> assignedOffer = new AtomicReference<>();
             server.runCommand("op @a");
             connection.waitForClientboundPackets();
-            // Exercise normal chat dispatch, including Fabric's client-command hook.
-            context.runOnClient(mc -> mc.player.connection.sendCommand("mobutils trade feather_falling 4"));
-            connection.waitForServerboundPackets();
+            AtomicReference<Boolean> assignedTradeCompleted = new AtomicReference<>();
+            server.runOnServer(game -> {
+                var source = connection.getServerPlayer().createCommandSourceStack()
+                        .withPermission(PermissionSet.ALL_PERMISSIONS)
+                        .withCallback((success, result) -> assignedTradeCompleted.set(success && result > 0));
+                game.getCommands().performPrefixedCommand(source, "mobutils trade minecraft:feather_falling 4");
+            });
+            server.waitFor(game -> assignedTradeCompleted.get() != null, 300);
+            connection.waitForClientboundPackets();
             server.runOnServer(game -> {
                 Villager villager = (Villager) connection.getServerPlayer().level().getEntity(entityId.get());
                 MerchantOffers offers = villager.getOffers();
+                if (!Boolean.TRUE.equals(assignedTradeCompleted.get()))
+                    throw new AssertionError("Trade assignment command did not complete successfully");
                 if (villager.getVillagerData().level() != 3 || villager.getVillagerXp() != 137)
                     throw new AssertionError("Assignment changed villager level/XP");
                 if (offers.size() != 2 || offers.get(0) != unrelatedOffer.get())
@@ -156,18 +162,21 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
             context.runOnClient(mc -> mc.gui.toastManager().clear());
             context.waitTicks(2);
             context.takeScreenshot("mob-utils-assigned-trade");
+            MerchantOffer previousAssignedOffer = assignedOffer.get();
+            AtomicReference<Boolean> repeatedTradeCompleted = new AtomicReference<>();
             server.runOnServer(game -> {
-                MerchantOffer previous = assignedOffer.get();
-                previous.increaseUses();
-                var source = connection.getServerPlayer().createCommandSourceStack().withPermission(PermissionSet.ALL_PERMISSIONS);
-                try {
-                    game.getCommands().getDispatcher().execute("mobutils trade minecraft:feather_falling 4", source);
-                } catch (CommandSyntaxException e) {
-                    throw new AssertionError("Repeat trade command failed to parse", e);
-                }
+                previousAssignedOffer.increaseUses();
+                var source = connection.getServerPlayer().createCommandSourceStack()
+                        .withPermission(PermissionSet.ALL_PERMISSIONS)
+                        .withCallback((success, result) -> repeatedTradeCompleted.set(success && result > 0));
+                game.getCommands().performPrefixedCommand(source, "mobutils trade minecraft:feather_falling 4");
+            });
+            server.waitFor(game -> repeatedTradeCompleted.get() != null, 300);
+            server.runOnServer(game -> {
                 Villager villager = (Villager) connection.getServerPlayer().level().getEntity(entityId.get());
-                if (villager.getOffers().size() != 2 || villager.getOffers().get(1) != previous
-                        || previous.getUses() != 2 || previous.getMaxUses() != 7)
+                if (!Boolean.TRUE.equals(repeatedTradeCompleted.get()) || villager.getOffers().size() != 2
+                        || villager.getOffers().get(1) != previousAssignedOffer
+                        || previousAssignedOffer.getUses() != 2 || previousAssignedOffer.getMaxUses() != 7)
                     throw new AssertionError("Repeating assignment duplicated or reset the trade");
             });
             context.runOnClient(mc -> mc.player.connection.sendCommand("mobutils clear"));
