@@ -41,7 +41,7 @@ public final class KeybindGameTest implements FabricClientGameTest {
                     try {
                         var getter = GuiListBase.class.getDeclaredMethod("getListWidget");
                         getter.setAccessible(true);
-                        for (Object entry : (List<?>) field(getter.invoke(screen), "listWidgets")) {
+                        for (Object entry : (List<?>) field(getter.invoke(screen), "activeListWidgets")) {
                             var wrapper = (GuiConfigsBase.ConfigOptionWrapper) ((WidgetListEntryBase<?>) entry).getEntry();
                             if (!wrapper.getConfig().getName().equals("sortNow")) continue;
                             for (Object widget : (List<?>) field(entry, "subWidgets")) {
