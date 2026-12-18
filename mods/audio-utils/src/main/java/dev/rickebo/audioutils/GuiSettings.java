@@ -35,8 +35,10 @@ public final class GuiSettings {
             KeybindSettings.create(KeybindSettings.Context.ANY, KeyAction.PRESS, false, true, false, true)).apply(PREFIX);
     private static final Map<String, ConfigBoolean> ENTITY_OPTIONS = new TreeMap<>();
     private static final Map<String, ConfigInteger> BLOCK_OPTIONS = new TreeMap<>();
+    private static final Map<String, ConfigInteger> OTHER_SOUND_OPTIONS = new TreeMap<>();
     private static List<IConfigBase> entityRows = List.of();
     private static List<IConfigBase> blockRows = List.of();
+    private static List<IConfigBase> otherSoundRows = List.of();
     private static boolean refreshing;
     private static boolean initialized;
 
@@ -52,6 +54,11 @@ public final class GuiSettings {
     public static List<IConfigBase> blockSounds() {
         rebuildBlockRows();
         return blockRows;
+    }
+
+    public static List<IConfigBase> otherSounds() {
+        rebuildOtherSoundRows();
+        return otherSoundRows;
     }
 
     static boolean hasEntityToggle(String id) {
@@ -106,7 +113,7 @@ public final class GuiSettings {
             if (refreshing) return;
             AudioUtilsClient.config.enabled = option.getBooleanValue();
             AudioUtilsClient.config.save();
-            refreshBlockSoundVolumes();
+            refreshEffectSoundVolumes();
             if (option.getBooleanValue()) AudioSoundFilter.stopMutedActiveSounds();
         });
         ENABLED.getKeybind().setCallback((action, key) -> {
@@ -115,7 +122,7 @@ public final class GuiSettings {
             AudioUtilsClient.config.enabled = !AudioUtilsClient.config.enabled;
             refresh();
             AudioUtilsClient.config.save();
-            refreshBlockSoundVolumes();
+            refreshEffectSoundVolumes();
             if (AudioUtilsClient.config.enabled) AudioSoundFilter.stopMutedActiveSounds();
             return true;
         });
@@ -158,6 +165,8 @@ public final class GuiSettings {
                 entry.getValue().setBooleanValue(!AudioUtilsClient.config.isMuted(entry.getKey()));
             for (var entry : BLOCK_OPTIONS.entrySet())
                 entry.getValue().setIntegerValue(AudioUtilsClient.config.getBlockVolume(entry.getKey()));
+            for (var entry : OTHER_SOUND_OPTIONS.entrySet())
+                entry.getValue().setIntegerValue(AudioUtilsClient.config.getSoundVolume(entry.getKey()));
         } finally {
             refreshing = false;
         }
@@ -190,8 +199,12 @@ public final class GuiSettings {
                 ? stored.get(name).getAsString() : fallback);
     }
 
-    private static void refreshBlockSoundVolumes() {
+    private static void refreshEffectSoundVolumes() {
         Minecraft.getInstance().getSoundManager().refreshCategoryVolume(SoundSource.BLOCKS);
+        for (SoundSource source : SoundSource.values()) {
+            if (source != SoundSource.MASTER && source != SoundSource.BLOCKS)
+                Minecraft.getInstance().getSoundManager().refreshCategoryVolume(source);
+        }
     }
 
     private static void rebuildEntityRows() {
@@ -241,5 +254,26 @@ public final class GuiSettings {
             rows.add(option);
         }
         blockRows = List.copyOf(rows);
+    }
+
+    private static void rebuildOtherSoundRows() {
+        if (!OTHER_SOUND_OPTIONS.isEmpty()) return;
+        var rows = new ArrayList<IConfigBase>();
+        for (OtherSound sound : OtherSound.values()) {
+            String id = sound.id().toString();
+            ConfigInteger option = new ConfigInteger("sound_" + id, 100, 0, 100, true)
+                    .apply(PREFIX).translatedName(Component.translatable(sound.translationKey()).getString());
+            option.setComment(id);
+            option.setValueChangeCallback(changed -> {
+                if (refreshing || AudioUtilsClient.config == null) return;
+                AudioUtilsClient.config.setSoundVolume(id, changed.getIntegerValue());
+                AudioUtilsClient.config.save();
+                refreshEffectSoundVolumes();
+            });
+            OTHER_SOUND_OPTIONS.put(id, option);
+            rows.add(option);
+        }
+        otherSoundRows = List.copyOf(rows);
+        refresh();
     }
 }

@@ -1,10 +1,16 @@
 package dev.rickebo.audioutils;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
@@ -111,6 +117,8 @@ public final class AudioGameTest implements FabricClientGameTest {
                 AudioSoundFilter.enableTestProbe(true);
                 verifyAccessorTargets();
             });
+
+            verifyOtherSoundVolumeControls(context);
 
             String directStareDispatch = localSound(context, 2.5, 80, 0.5,
                     SoundEvents.ENDERMAN_STARE, SoundSource.HOSTILE);
@@ -310,6 +318,148 @@ public final class AudioGameTest implements FabricClientGameTest {
         String expected = event + " source=" + source + " suppressed=" + suppressed;
         if (!actual.contains(expected))
             throw new AssertionError(label + " produced the wrong filter dispatch; expected " + expected + ", got " + actual);
+    }
+
+    private static void verifyOtherSoundVolumeControls(ClientGameTestContext context) {
+        AudioConfig previous = AudioUtilsClient.config;
+        BlockPos position = new BlockPos(0, 80, 0);
+        String pickupId = OtherSound.EXPERIENCE_ORB_PICKUP.id().toString();
+        String levelupId = OtherSound.PLAYER_LEVELUP.id().toString();
+        String itemPickupId = OtherSound.ITEM_PICKUP.id().toString();
+
+        try {
+            context.runOnClient(mc -> {
+                AudioUtilsClient.config = new AudioConfig();
+                AudioUtilsClient.config.enabled = true;
+            });
+
+            float pickupNormal = playOtherSound(context, SoundEvents.EXPERIENCE_ORB_PICKUP, position);
+            float levelupNormal = playOtherSound(context, SoundEvents.PLAYER_LEVELUP, position);
+            float itemPickupNormal = playOtherSound(context, SoundEvents.ITEM_PICKUP, position);
+            float unrelatedNormal = playOtherSound(context, SoundEvents.UI_BUTTON_CLICK.value(), position);
+            requirePositive(pickupNormal, "XP pickup baseline");
+            requirePositive(levelupNormal, "level-up baseline");
+            requirePositive(itemPickupNormal, "item-pickup baseline");
+            requirePositive(unrelatedNormal, "unrelated UI sound baseline");
+
+            context.runOnClient(mc -> AudioUtilsClient.config.setSoundVolume(pickupId, 0));
+            float mutedPickup = playOtherSound(context, SoundEvents.EXPERIENCE_ORB_PICKUP, position);
+            if (Math.abs(mutedPickup) > 0.001F)
+                throw new AssertionError("0% XP pickup volume was not silent: " + mutedPickup);
+            assertSameVolume(levelupNormal, playOtherSound(context, SoundEvents.PLAYER_LEVELUP, position),
+                    "XP pickup override changed level-up playback");
+            assertSameVolume(itemPickupNormal, playOtherSound(context, SoundEvents.ITEM_PICKUP, position),
+                    "XP pickup override changed item-pickup playback");
+
+            context.runOnClient(mc -> AudioUtilsClient.config.setSoundVolume(pickupId, 25));
+            assertVolumeRatio(pickupNormal, playOtherSound(context, SoundEvents.EXPERIENCE_ORB_PICKUP, position),
+                    0.25F, "25% XP pickup playback");
+
+            context.runOnClient(mc -> {
+                AudioUtilsClient.config.setSoundVolume(levelupId, 40);
+                AudioUtilsClient.config.setSoundVolume(itemPickupId, 0);
+            });
+            float levelupFortyPercent = playOtherSound(context, SoundEvents.PLAYER_LEVELUP, position);
+            assertVolumeRatio(levelupNormal, levelupFortyPercent, 0.40F, "independent level-up override");
+            if (Math.abs(playOtherSound(context, SoundEvents.ITEM_PICKUP, position)) > 0.001F)
+                throw new AssertionError("0% item-pickup override was not silent");
+            assertVolumeRatio(levelupNormal, playOtherSound(context, SoundEvents.PLAYER_LEVELUP, position),
+                    0.40F, "item-pickup override changed level-up playback");
+            assertSameVolume(unrelatedNormal, playOtherSound(context, SoundEvents.UI_BUTTON_CLICK.value(), position),
+                    "Other-sound overrides changed an unrelated UI sound");
+
+            context.runOnClient(mc -> AudioUtilsClient.config.enabled = false);
+            assertSameVolume(pickupNormal, playOtherSound(context, SoundEvents.EXPERIENCE_ORB_PICKUP, position),
+                    "Master disable did not bypass the XP pickup override");
+            context.runOnClient(mc -> AudioUtilsClient.config.enabled = true);
+
+            verifySoundVolumeConfigCompatibility();
+            LoggerFactory.getLogger("audio-utils-test").info(
+                    "Other sound playback passed: XP pickup 0/25%, independent level-up and item-pickup controls, master bypass, unrelated sound isolation, and config compatibility.");
+        } finally {
+            context.runOnClient(mc -> {
+                AudioVolumeProbe.clear();
+                AudioUtilsClient.config = previous;
+                GuiSettings.refresh();
+            });
+        }
+    }
+
+    private static float playOtherSound(ClientGameTestContext context, SoundEvent event, BlockPos position) {
+        context.runOnClient(mc -> {
+            AudioVolumeProbe.watchAt(event.location(), position);
+            mc.level.playLocalSound(position, event, SoundSource.PLAYERS, 1.0F, 1.0F, false);
+        });
+        context.waitTicks(2);
+        AtomicReference<Float> volume = new AtomicReference<>();
+        context.runOnClient(mc -> volume.set(AudioVolumeProbe.initialVolume()));
+        if (volume.get() == null) throw new AssertionError("SoundEngine did not dispatch " + event);
+        return volume.get();
+    }
+
+    private static void verifySoundVolumeConfigCompatibility() {
+        Path configPath = FabricLoader.getInstance().getConfigDir().resolve("audio-utils.json");
+        byte[] previousFile;
+        try { previousFile = Files.exists(configPath) ? Files.readAllBytes(configPath) : null; }
+        catch (java.io.IOException error) { throw new AssertionError("Could not preserve test config", error); }
+
+        try {
+            JsonObject sounds = new JsonObject();
+            sounds.addProperty(OtherSound.EXPERIENCE_ORB_PICKUP.id().toString(), -10);
+            sounds.addProperty(OtherSound.PLAYER_LEVELUP.id().toString(), 35);
+            sounds.addProperty(OtherSound.ITEM_PICKUP.id().toString(), 100);
+            sounds.addProperty(OtherSound.ITEM_BREAK.id().toString(), 140);
+            sounds.addProperty(OtherSound.SHIELD_BLOCK.id().toString(), "25");
+            sounds.addProperty(OtherSound.TOTEM_USE.id().toString(), true);
+            sounds.addProperty(OtherSound.GENERIC_EAT.id().toString(), "invalid");
+            sounds.addProperty("minecraft:ui.button.click", 60);
+            sounds.addProperty("Minecraft:" + OtherSound.GENERIC_DRINK.id().getPath(), 50);
+
+            JsonArray mutedEntities = new JsonArray();
+            mutedEntities.add("minecraft:enderman");
+            JsonObject blocks = new JsonObject();
+            blocks.addProperty("minecraft:dispenser", 40);
+            blocks.addProperty("minecraft:dropper", 100);
+            JsonObject root = new JsonObject();
+            root.addProperty("enabled", true);
+            root.add("mutedEntityTypes", mutedEntities);
+            root.add("blockVolumes", blocks);
+            root.add("soundVolumes", sounds);
+            Files.writeString(configPath, root.toString());
+
+            AudioConfig loaded = AudioConfig.load();
+            if (!loaded.enabled || !loaded.mutedEntityTypes.equals(java.util.List.of("minecraft:enderman")))
+                throw new AssertionError("Sound volume parsing changed existing master or mob config fields");
+            if (!loaded.blockVolumes.equals(java.util.Map.of("minecraft:dispenser", 40)))
+                throw new AssertionError("Sound volume parsing changed existing block overrides: " + loaded.blockVolumes);
+            java.util.Map<String, Integer> expected = java.util.Map.of(
+                    OtherSound.EXPERIENCE_ORB_PICKUP.id().toString(), 0,
+                    OtherSound.PLAYER_LEVELUP.id().toString(), 35);
+            if (!loaded.soundVolumes.equals(expected))
+                throw new AssertionError("Malformed, unknown, unclamped, or default sound overrides were not handled: "
+                        + loaded.soundVolumes);
+        } catch (java.io.IOException error) {
+            throw new AssertionError("Could not write compatibility fixture", error);
+        } finally {
+            try {
+                if (previousFile == null) Files.deleteIfExists(configPath);
+                else Files.write(configPath, previousFile);
+            } catch (java.io.IOException error) { throw new AssertionError("Could not restore test config", error); }
+        }
+    }
+
+    private static void requirePositive(float volume, String label) {
+        if (volume <= 0.0F) throw new AssertionError(label + " was not audible: " + volume);
+    }
+
+    private static void assertSameVolume(float expected, float actual, String label) {
+        if (Math.abs(expected - actual) > Math.max(0.01F, expected * 0.03F))
+            throw new AssertionError(label + ": expected " + expected + ", got " + actual);
+    }
+
+    private static void assertVolumeRatio(float baseline, float actual, float ratio, String label) {
+        if (baseline <= 0.0F || Math.abs(actual / baseline - ratio) > 0.03F)
+            throw new AssertionError(label + ": expected ratio " + ratio + ", baseline=" + baseline + ", got=" + actual);
     }
 
     private static EntityType<?> entityType(String id) {

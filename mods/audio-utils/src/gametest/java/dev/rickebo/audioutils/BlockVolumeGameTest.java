@@ -3,22 +3,27 @@ package dev.rickebo.audioutils;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.slf4j.LoggerFactory;
 
 /** Exercises actual server block events through SoundEngine with silent OpenAL. */
 public final class BlockVolumeGameTest implements FabricClientGameTest {
     private static final BlockPos DISPENSER = new BlockPos(2, 80, 2);
     private static final BlockPos DROPPER = new BlockPos(3, 80, 2);
+    private static final BlockPos REFRESH_DISPENSER = new BlockPos(5, 80, 2);
 
     @Override public void runTest(ClientGameTestContext context) {
         AudioConfig oldConfig = AudioUtilsClient.config;
+        AtomicReference<SimpleSoundInstance> activeBlockSound = new AtomicReference<>();
         try (var server = context.worldBuilder().createServer(); var connection = server.connect()) {
             connection.waitForChunksDownload();
             server.runCommand("gamemode survival @a");
@@ -28,6 +33,7 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
                 var level = connection.getServerLevel();
                 level.setBlockAndUpdate(DISPENSER, Blocks.DISPENSER.defaultBlockState());
                 level.setBlockAndUpdate(DROPPER, Blocks.DROPPER.defaultBlockState());
+                level.setBlockAndUpdate(REFRESH_DISPENSER, Blocks.DISPENSER.defaultBlockState());
             });
             connection.waitForClientboundPackets();
             context.waitTicks(2);
@@ -93,21 +99,30 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
             if (playerEvent <= 0.0F || Math.abs(playerEvent / normal - 1.0F) > 0.015F)
                 throw new AssertionError("Player-category sound was affected by a block override: " + playerEvent);
 
-            // Keep the native sound active while changing its setting; the category refresh path must
-            // recalculate from the original sound volume rather than compounding prior multipliers.
+            // Earlier assertions exercise real dispenser emissions. This looping instance uses the
+            // same registered native sound event and block position to keep a channel alive for
+            // category and master refreshes after the short dispenser fail sample would have ended.
             AtomicReference<Float> initial = new AtomicReference<>();
             AtomicReference<Float> refreshed = new AtomicReference<>();
             context.runOnClient(mc -> {
                 AudioUtilsClient.config.setBlockVolume("minecraft:dispenser", 25);
-                AudioVolumeProbe.watchAt(SoundEvents.DISPENSER_FAIL.location(), DISPENSER);
-                mc.level.playLocalSound(DISPENSER, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS,
-                        1.0F, 1.0F, false);
+                AudioVolumeProbe.watchAt(SoundEvents.DISPENSER_FAIL.location(), REFRESH_DISPENSER);
+                var sound = new SimpleSoundInstance(SoundEvents.DISPENSER_FAIL.location(), SoundSource.BLOCKS,
+                        1.0F, 1.0F, RandomSource.create(), true, 0, SoundInstance.Attenuation.NONE,
+                        REFRESH_DISPENSER.getX() + 0.5, REFRESH_DISPENSER.getY() + 0.5,
+                        REFRESH_DISPENSER.getZ() + 0.5, false);
+                activeBlockSound.set(sound);
+                mc.getSoundManager().play(sound);
                 initial.set(AudioVolumeProbe.initialVolume());
                 AudioUtilsClient.config.setBlockVolume("minecraft:dispenser", 50);
                 mc.getSoundManager().refreshCategoryVolume(SoundSource.BLOCKS);
             });
             context.waitTicks(2);
-            context.runOnClient(mc -> refreshed.set(AudioVolumeProbe.refreshedVolume()));
+            context.runOnClient(mc -> {
+                if (!mc.getSoundManager().isActive(activeBlockSound.get()))
+                    throw new AssertionError("Looping native block sound ended before category refresh assertion");
+                refreshed.set(AudioVolumeProbe.refreshedVolume());
+            });
             if (initial.get() == null || refreshed.get() == null
                     || Math.abs(refreshed.get() / initial.get() - 2.0F) > 0.03F)
                 throw new AssertionError("Category refresh did not recompute the block multiplier once: initial="
@@ -116,13 +131,24 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
             context.runOnClient(mc -> GuiSettings.ENABLED.setBooleanValue(false));
             context.waitTicks(2);
             AtomicReference<Float> masterDisabled = new AtomicReference<>();
-            context.runOnClient(mc -> masterDisabled.set(AudioVolumeProbe.refreshedVolume()));
+            context.runOnClient(mc -> {
+                if (!mc.getSoundManager().isActive(activeBlockSound.get()))
+                    throw new AssertionError("Looping native block sound ended before master disable assertion");
+                masterDisabled.set(AudioVolumeProbe.refreshedVolume());
+            });
             if (masterDisabled.get() == null || Math.abs(masterDisabled.get() / initial.get() - 4.0F) > 0.03F)
                 throw new AssertionError("Master disable did not restore native block volume: " + masterDisabled.get());
-            context.runOnClient(mc -> GuiSettings.ENABLED.setBooleanValue(true));
-            context.waitTicks(2);
             AtomicReference<Float> masterEnabled = new AtomicReference<>();
-            context.runOnClient(mc -> masterEnabled.set(AudioVolumeProbe.refreshedVolume()));
+            context.runOnClient(mc -> {
+                AudioVolumeProbe.watchAt(SoundEvents.DISPENSER_FAIL.location(), REFRESH_DISPENSER);
+                GuiSettings.ENABLED.setBooleanValue(true);
+                masterEnabled.set(AudioVolumeProbe.refreshedVolume());
+            });
+            context.waitTicks(2);
+            context.runOnClient(mc -> {
+                if (!mc.getSoundManager().isActive(activeBlockSound.get()))
+                    throw new AssertionError("Looping native block sound ended before master re-enable assertion");
+            });
             if (masterEnabled.get() == null || Math.abs(masterEnabled.get() / initial.get() - 2.0F) > 0.03F)
                 throw new AssertionError("Master re-enable did not reapply the block volume: " + masterEnabled.get());
 
@@ -132,6 +158,7 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
             throw new AssertionError("Audio Utils block volume game test failed", error);
         } finally {
             context.runOnClient(mc -> {
+                if (activeBlockSound.get() != null) mc.getSoundManager().stop(activeBlockSound.get());
                 AudioVolumeProbe.clear();
                 AudioUtilsClient.config = oldConfig;
                 if (oldConfig != null) GuiSettings.refresh();

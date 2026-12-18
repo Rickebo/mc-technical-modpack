@@ -21,6 +21,8 @@ public final class AudioConfig {
     public List<String> mutedEntityTypes = new ArrayList<>();
     /** Sparse overrides; absent block IDs use the normal 100% volume. */
     public Map<String, Integer> blockVolumes = new TreeMap<>();
+    /** Sparse overrides; absent common sound IDs use the normal 100% volume. */
+    public Map<String, Integer> soundVolumes = new TreeMap<>();
     public JsonObject hotkeys = new JsonObject();
 
     private static Path path() {
@@ -48,6 +50,7 @@ public final class AudioConfig {
                 if (json.has("hotkeys") && json.get("hotkeys").isJsonObject())
                     config.hotkeys = json.getAsJsonObject("hotkeys");
                 config.blockVolumes = parseBlockVolumes(json.get("blockVolumes"));
+                config.soundVolumes = parseSoundVolumes(json.get("soundVolumes"));
                 return config;
             }
         } catch (Exception error) {
@@ -81,6 +84,21 @@ public final class AudioConfig {
         else blockVolumes.put(blockId, clamped);
     }
 
+    public int getSoundVolume(String soundId) {
+        return soundVolumes == null ? 100 : soundVolumes.getOrDefault(soundId, 100);
+    }
+
+    public void setSoundVolume(String soundId, int volume) {
+        if (soundId == null) return;
+        Identifier id = Identifier.tryParse(soundId);
+        OtherSound sound = OtherSound.fromId(id);
+        if (sound == null || !sound.id().toString().equals(soundId)) return;
+        if (soundVolumes == null) soundVolumes = new TreeMap<>();
+        int clamped = Math.max(0, Math.min(100, volume));
+        if (clamped == 100) soundVolumes.remove(soundId);
+        else soundVolumes.put(soundId, clamped);
+    }
+
     static Map<String, Integer> parseBlockVolumes(JsonElement serialized) {
         Map<String, Integer> volumes = new TreeMap<>();
         if (serialized == null || !serialized.isJsonObject()) return volumes;
@@ -94,6 +112,24 @@ public final class AudioConfig {
             catch (NumberFormatException ignored) { continue; }
             value = Math.max(0, Math.min(100, value));
             if (value != 100) volumes.put(id.toString(), value);
+        }
+        return volumes;
+    }
+
+    static Map<String, Integer> parseSoundVolumes(JsonElement serialized) {
+        Map<String, Integer> volumes = new TreeMap<>();
+        if (serialized == null || !serialized.isJsonObject()) return volumes;
+        for (var entry : serialized.getAsJsonObject().entrySet()) {
+            Identifier id = Identifier.tryParse(entry.getKey());
+            OtherSound sound = OtherSound.fromId(id);
+            JsonElement element = entry.getValue();
+            if (sound == null || !sound.id().toString().equals(entry.getKey()) || !element.isJsonPrimitive()
+                    || !element.getAsJsonPrimitive().isNumber()) continue;
+            int value;
+            try { value = element.getAsInt(); }
+            catch (NumberFormatException ignored) { continue; }
+            value = Math.max(0, Math.min(100, value));
+            if (value != 100) volumes.put(sound.id().toString(), value);
         }
         return volumes;
     }

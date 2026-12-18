@@ -2,6 +2,8 @@ package dev.rickebo.audioutils;
 
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import fi.dy.masa.malilib.config.IConfigBase;
+import fi.dy.masa.malilib.config.options.ConfigInteger;
 import fi.dy.masa.malilib.gui.GuiConfigsBase;
 import fi.dy.masa.malilib.gui.GuiListBase;
 import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
@@ -15,6 +17,7 @@ import fi.dy.masa.malilib.gui.button.ConfigButtonBoolean;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -111,6 +114,34 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
             context.waitTicks(5);
             context.takeScreenshot("audio-utils-block-sounds");
             context.waitTicks(5);
+
+            String pickupId = OtherSound.EXPERIENCE_ORB_PICKUP.id().toString();
+            String pickupName = otherSoundControlName(pickupId);
+            context.runOnClient(mc -> clickOtherSoundsTab((AudioConfigScreen) mc.gui.screen()));
+            setSlider(context, pickupName, 0.25);
+            context.runOnClient(mc -> {
+                int volume = otherSoundControl(pickupId).getIntegerValue();
+                if (volume < 20 || volume > 30 || AudioUtilsClient.config.getSoundVolume(pickupId) != volume)
+                    throw new AssertionError("Other sound slider did not set a 25% XP pickup volume: " + volume);
+                clickTab((AudioConfigScreen) mc.gui.screen(), "General");
+                clickOtherSoundsTab((AudioConfigScreen) mc.gui.screen());
+                if (otherSoundControl(pickupId).getIntegerValue() != volume)
+                    throw new AssertionError("Other sound slider edit was lost after changing tabs");
+            });
+            context.runOnClient(mc -> {
+                AudioConfig loaded = AudioConfig.load();
+                if (loaded.getSoundVolume(pickupId) < 20 || loaded.getSoundVolume(pickupId) > 30)
+                    throw new AssertionError("Other sound slider edit did not persist across tab changes");
+            });
+            clickReset(context, pickupName);
+            context.runOnClient(mc -> {
+                if (otherSoundControl(pickupId).getIntegerValue() != 100
+                        || AudioUtilsClient.config.soundVolumes.containsKey(pickupId))
+                    throw new AssertionError("Other sound reset did not restore the sparse 100% default");
+                if (AudioConfig.load().getSoundVolume(pickupId) != 100)
+                    throw new AssertionError("Other sound reset value was not persisted");
+            });
+
             context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitTicks(2);
             // The search bar may consume the first Escape to dismiss its text focus.
@@ -223,6 +254,33 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
         });
     }
 
+    private static String otherSoundControlName(String id) {
+        return GuiSettings.otherSounds().stream().filter(option -> id.equals(option.getComment()))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing other sound row " + id)).getName();
+    }
+
+    private static ConfigInteger otherSoundControl(String id) {
+        IConfigBase option = GuiSettings.otherSounds().stream().filter(candidate -> id.equals(candidate.getComment()))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing other sound row " + id));
+        return (ConfigInteger) option;
+    }
+
+    private static void clickReset(ClientGameTestContext context, String name) {
+        context.runOnClient(mc -> {
+            AudioConfigScreen screen = (AudioConfigScreen) mc.gui.screen();
+            for (Object widget : (List<?>) field(row(screen, name), "subWidgets")) {
+                if (widget instanceof ButtonBase button) {
+                    Object label = field(button, "displayString");
+                    if (label instanceof String text && text.toUpperCase(Locale.ROOT).contains("RESET")) {
+                        click(screen, button);
+                        return;
+                    }
+                }
+            }
+            throw new AssertionError("Missing reset button for " + name);
+        });
+    }
+
     private static void assertBlockRowVisible(AudioConfigScreen screen, String name, int screenWidth) {
         Object entry = row(screen, name);
         boolean sliderFound = false;
@@ -245,6 +303,17 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
             if (label.equals(field(button, "displayString"))) { click(screen, (ButtonBase) button); return; }
         }
         throw new AssertionError("Missing tab " + label);
+    }
+
+    private static void clickOtherSoundsTab(AudioConfigScreen screen) {
+        for (Object button : (List<?>) field(screen, "buttons")) {
+            Object label = field(button, "displayString");
+            if ("Other Sounds".equals(label) || "Other".equals(label)) {
+                click(screen, (ButtonBase) button);
+                return;
+            }
+        }
+        throw new AssertionError("Missing Other Sounds tab");
     }
 
     private static void click(AudioConfigScreen screen, WidgetBase button) {
