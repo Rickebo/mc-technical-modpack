@@ -314,7 +314,7 @@ public final class HubGameTest implements FabricClientGameTest {
     }
 
     private static void clickButton(GuiBase screen, String label) {
-        for (Object candidate : (List<?>) field(screen, "buttons")) {
+        for (Object candidate : buttons(screen)) {
             if (!label.equals(field(candidate, "displayString"))) continue;
             ButtonBase button = (ButtonBase) candidate;
             var event = new MouseButtonEvent(button.getX() + button.getWidth() / 2d,
@@ -327,16 +327,22 @@ public final class HubGameTest implements FabricClientGameTest {
     }
 
     private static int findButtonY(GuiBase screen, String label) {
-        for (Object candidate : (List<?>) field(screen, "buttons"))
+        for (Object candidate : buttons(screen))
             if (label.equals(field(candidate, "displayString"))) return ((ButtonBase) candidate).getY();
         throw new AssertionError("Missing button " + label);
+    }
+
+    private static List<?> buttons(GuiBase screen) {
+        return ((List<?>) field(screen, "widgets")).stream()
+                .filter(ButtonBase.class::isInstance)
+                .toList();
     }
 
     private static Object row(GuiConfigsBase screen, String name) {
         try {
             var getter = GuiListBase.class.getDeclaredMethod("getListWidget");
             getter.setAccessible(true);
-            for (Object entry : (List<?>) field(getter.invoke(screen), "listWidgets")) {
+            for (Object entry : (List<?>) field(getter.invoke(screen), "activeListWidgets")) {
                 var wrapper = (GuiConfigsBase.ConfigOptionWrapper) ((WidgetListEntryBase<?>) entry).getEntry();
                 if (wrapper.getConfig().getName().equals(name)) return entry;
             }
