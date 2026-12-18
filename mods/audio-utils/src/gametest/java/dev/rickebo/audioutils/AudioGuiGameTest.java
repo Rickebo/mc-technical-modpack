@@ -180,7 +180,7 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
         try {
             var getter = GuiListBase.class.getDeclaredMethod("getListWidget");
             getter.setAccessible(true);
-            for (Object entry : (List<?>) field(getter.invoke(screen), "listWidgets")) {
+            for (Object entry : (List<?>) field(getter.invoke(screen), "activeListWidgets")) {
                 var wrapper = (GuiConfigsBase.ConfigOptionWrapper) ((WidgetListEntryBase<?>) entry).getEntry();
                 if (wrapper.getConfig().getName().equals(name)) return entry;
             }
@@ -213,7 +213,7 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
         WidgetSlider slider = sliderRef.get();
         context.runOnClient(mc -> {
             int knobWidth = (int) field(slider, "sliderWidth");
-            int x = slider.getX() + knobWidth / 2 + (int) Math.round(Math.max(0.0, Math.min(1.0, relative))
+            int x = slider.getX() + (int) Math.round(Math.max(0.0, Math.min(1.0, relative))
                     * Math.max(1, slider.getWidth() - knobWidth - 4));
             int y = slider.getY() + slider.getHeight() / 2;
             var event = new MouseButtonEvent(x, y,
@@ -241,7 +241,8 @@ public final class AudioGuiGameTest implements FabricClientGameTest {
     }
 
     private static void clickTab(AudioConfigScreen screen, String label) {
-        for (Object button : (List<?>) field(screen, "buttons")) {
+        for (Object button : (List<?>) field(screen, "widgets")) {
+            if (!(button instanceof ButtonBase)) continue;
             if (label.equals(field(button, "displayString"))) { click(screen, (ButtonBase) button); return; }
         }
         throw new AssertionError("Missing tab " + label);
