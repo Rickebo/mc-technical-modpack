@@ -1,13 +1,14 @@
 package dev.rickebo.mobutils;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import net.minecraft.commands.arguments.IdentifierArgument;
-import net.minecraft.commands.CommandSourceStack;
+import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -29,17 +30,50 @@ final class VillagerTrades {
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("mobutils")
-                .then(literal("select").requires(CommandSourceStack::isPlayer)
+                .then(literal("select")
                         .executes(context -> VillagerSelection.selectAimed(context.getSource().getPlayerOrException())))
-                .then(literal("clear").requires(CommandSourceStack::isPlayer)
+                .then(literal("clear")
                         .executes(context -> VillagerSelection.select(context.getSource().getPlayerOrException(), -1)))
                 .then(literal("trade")
-                        .requires(CommandSourceStack::isPlayer)
-                        .then(argument("enchantment", IdentifierArgument.id())
-                                .then(argument("level", IntegerArgumentType.integer(1, 255))
+                .then(argument("enchantment", identifierArgument())
+                        .then(argument("level", integerArgument(1, 255))
                                         .executes(context -> assign(context.getSource(),
                                                 context.getArgument("enchantment", Identifier.class).toString(),
-                                                IntegerArgumentType.getInteger(context, "level")))))));
+                                                integerValue(context, "level")))))));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ArgumentType<Identifier> identifierArgument() {
+        try {
+            return (ArgumentType<Identifier>) Class.forName("net.minecraft.commands.arguments.IdentifierArgument")
+                    .getMethod("id").invoke(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Minecraft's identifier command argument is unavailable", e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ArgumentType<Integer> integerArgument(int min, int max) {
+        try {
+            Class<?> argument = Class.forName("net.minecraft.commands.arguments.IntegerArgument");
+            return (ArgumentType<Integer>) argument.getMethod("integer", int.class, int.class).invoke(null, min, max);
+        } catch (ClassNotFoundException e) {
+            return IntegerArgumentType.integer(min, max);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Minecraft's integer command argument is unavailable", e);
+        }
+    }
+
+    private static int integerValue(CommandContext<?> context, String name) {
+        try {
+            Class<?> argument = Class.forName("net.minecraft.commands.arguments.IntegerArgument");
+            return (int) argument.getMethod("getInteger", CommandContext.class, String.class)
+                    .invoke(null, context, name);
+        } catch (ClassNotFoundException e) {
+            return IntegerArgumentType.getInteger(context, name);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Minecraft's integer command argument is unavailable", e);
+        }
     }
 
     private static int assign(CommandSourceStack source, String enchantmentName, int level) {

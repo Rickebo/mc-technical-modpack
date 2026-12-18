@@ -44,6 +44,10 @@ jobs:
           done
       - name: Verify Mob Utils dedicated server startup and shutdown
         run: python scripts/test_mob_server.py
+      - name: Verify Mob Utils artifact on Minecraft 26.4.1
+        run: |
+          scripts/test-client.sh mob-utils-compat-26.4.1
+          python scripts/test_mob_server.py --module mods/mob-utils/compat/26.4.1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
