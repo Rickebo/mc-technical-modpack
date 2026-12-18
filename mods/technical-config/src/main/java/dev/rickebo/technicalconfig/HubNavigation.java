@@ -93,6 +93,7 @@ public final class HubNavigation {
             screen.addButton(button, (clicked, mouse) -> {
                 if (flush != null) flush.run();
                 navigate(screen, section);
+                return true;
             });
             x += button.getWidth() + 3;
         }

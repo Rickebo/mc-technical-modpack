@@ -40,17 +40,16 @@ public final class HubScreen extends GuiConfigsBase {
             // Overview copy is drawn after the config list, which otherwise covers WidgetLabels.
         } else if (section == HubNavigation.Section.MOBS) {
             addButton(new ButtonGeneric(10, 132, 190, 20, "Prefill /mobutils select"), (button, mouse) ->
-                    Minecraft.getInstance().gui.openChatAndAddText(ChatMethod.MESSAGE, "/mobutils select"));
+                    openChatWithCommand("/mobutils select"));
             addButton(new ButtonGeneric(206, 132, 194, 20, "Prefill Feather Falling IV"), (button, mouse) ->
-                    Minecraft.getInstance().gui.openChatAndAddText(ChatMethod.MESSAGE,
-                            "/mobutils trade minecraft:feather_falling 4"));
+                    openChatWithCommand("/mobutils trade minecraft:feather_falling 4"));
             addButton(new ButtonGeneric(10, 160, 176, 20, "Prefill /mobutils clear"), (button, mouse) ->
-                    Minecraft.getInstance().gui.openChatAndAddText(ChatMethod.MESSAGE, "/mobutils clear"));
+                    openChatWithCommand("/mobutils clear"));
         }
     }
 
-    @Override public void drawContents(GuiContext context, int mouseX, int mouseY, float partialTicks) {
-        if (section == HubNavigation.Section.HOTKEYS) super.drawContents(context, mouseX, mouseY, partialTicks);
+    @Override public void drawContents(GuiContext context) {
+        if (section == HubNavigation.Section.HOTKEYS) super.drawContents(context);
         if (section == HubNavigation.Section.OVERVIEW) {
             drawStringWithShadow(context, "Client settings for Rickebo's technical mods.", 10, 82, 0xFFFFFFFF);
             drawStringWithShadow(context, "Choose Tools, Inventory, Audio, or combined Hotkeys above.", 10, 104, 0xFFFFFFFF);
@@ -59,6 +58,11 @@ public final class HubScreen extends GuiConfigsBase {
             drawStringWithShadow(context, "Buttons only prefill chat; they do not send commands.", 10, 104, 0xFFFFFFFF);
             drawStringWithShadow(context, "Creeper block damage uses a server game rule.", 10, 190, 0xFFFFFFFF);
         }
+    }
+
+    private static boolean openChatWithCommand(String command) {
+        Minecraft.getInstance().gui.openChatAndAddText(ChatMethod.MESSAGE, command);
+        return true;
     }
 
     @Override public List<ConfigOptionWrapper> getConfigs() {
