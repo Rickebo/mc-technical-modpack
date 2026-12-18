@@ -1,6 +1,9 @@
 package dev.rickebo.mobutils;
 
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -8,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.SuggestionBox;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -34,7 +38,7 @@ import net.minecraft.network.chat.Component;
 public final class VillagerTradeGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
-        try (TestDedicatedServerContext server = context.worldBuilder().createServer();
+        try (TestDedicatedServerContext server = context.worldBuilder().createServer(dedicatedServerProperties());
              TestDedicatedServerConnection connection = server.connect()) {
             connection.waitForChunksDownload();
             server.runCommand("gamemode survival @a");
@@ -105,15 +109,50 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
             context.runOnClient(mc -> mc.gui.toastManager().clear());
             context.waitTicks(2);
             context.takeScreenshot("mob-utils-selected-villager");
+            AtomicBoolean consoleTradeCompleted = new AtomicBoolean();
+            AtomicInteger consoleTradeResult = new AtomicInteger(-1);
+            server.runOnServer(game -> {
+                var villager = (Villager) connection.getServerPlayer().level().getEntity(entityId.get());
+                MerchantOffers offersBefore = villager.getOffers();
+                MerchantOffer firstOffer = offersBefore.get(0);
+                MerchantOffer secondOffer = offersBefore.get(1);
+                var commands = game.getCommands();
+                var source = game.createCommandSourceStack().withPermission(PermissionSet.ALL_PERMISSIONS);
+                for (String command : new String[] {"mobutils select", "mobutils clear",
+                        "mobutils trade minecraft:feather_falling 4"}) {
+                    if (commands.parseBox().parse(command, ParseContext.of(source)).isEmpty())
+                        throw new AssertionError("Non-player source could not discover command: " + command);
+                }
+                var tradeSource = game.createCommandSourceStack().withPermission(PermissionSet.ALL_PERMISSIONS)
+                        .withCallback((success, result) -> {
+                            consoleTradeCompleted.set(true);
+                            consoleTradeResult.set(result);
+                        });
+                commands.performPrefixedCommand(source, "mobutils select");
+                commands.performPrefixedCommand(source, "mobutils clear");
+                commands.performPrefixedCommand(tradeSource, "mobutils trade minecraft:feather_falling 4");
+                if (!consoleTradeCompleted.get() || consoleTradeResult.get() != 0
+                        || villager.getOffers().size() != 2 || villager.getOffers().get(0) != firstOffer
+                        || villager.getOffers().get(1) != secondOffer)
+                    throw new AssertionError("A non-player source changed villager offers or executed trade assignment");
+            });
+            AtomicBoolean deniedCommandCompleted = new AtomicBoolean();
             AtomicInteger deniedResult = new AtomicInteger(-1);
             server.runOnServer(game -> {
+                Villager villager = (Villager) connection.getServerPlayer().level().getEntity(entityId.get());
+                MerchantOffer firstOffer = villager.getOffers().get(0);
+                MerchantOffer secondOffer = villager.getOffers().get(1);
                 var source = connection.getServerPlayer().createCommandSourceStack()
                         .withPermission(PermissionSet.NO_PERMISSIONS)
-                        .withCallback((success, result) -> deniedResult.set(success ? result : -1));
+                        .withCallback((success, result) -> {
+                            deniedCommandCompleted.set(true);
+                            deniedResult.set(result);
+                        });
                 game.getCommands().performPrefixedCommand(source, "mobutils trade minecraft:feather_falling 4");
-                Villager villager = (Villager) connection.getServerPlayer().level().getEntity(entityId.get());
-                if (deniedResult.get() != 0 || villager.getOffers().size() != 2)
+                if (!deniedCommandCompleted.get() || deniedResult.get() != 0 || villager.getOffers().size() != 2)
                     throw new AssertionError("A non-operator changed villager offers");
+                if (villager.getOffers().get(0) != firstOffer || villager.getOffers().get(1) != secondOffer)
+                    throw new AssertionError("A non-operator changed existing villager offer objects");
             });
 
             server.runOnServer(game -> {
@@ -176,6 +215,16 @@ public final class VillagerTradeGameTest implements FabricClientGameTest {
             context.runOnClient(mc -> mc.player.connection.sendCommand("mobutils clear"));
             connection.waitForServerboundPackets();
             context.waitFor(mc -> MobUtilsClient.selectedVillagerForTest() == null, 300);
+        }
+    }
+
+    private static Properties dedicatedServerProperties() {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            Properties properties = new Properties();
+            properties.setProperty("server-port", Integer.toString(socket.getLocalPort()));
+            return properties;
+        } catch (IOException exception) {
+            throw new AssertionError("Could not reserve a port for the dedicated game test server", exception);
         }
     }
 }
