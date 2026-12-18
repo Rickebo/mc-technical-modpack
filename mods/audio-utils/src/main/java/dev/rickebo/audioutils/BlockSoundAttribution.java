@@ -1,14 +1,17 @@
 package dev.rickebo.audioutils;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -25,15 +28,28 @@ public final class BlockSoundAttribution {
 
         BlockPos pos = BlockPos.containing(sound.getX(), sound.getY(), sound.getZ());
         BlockState state = client.level.getBlockState(pos);
-        if (state.isAir()) return 1.0F;
-
-        // Level events 1000/1001 use the same sound for dispensers and droppers. The
-        // event position is exact, so the current state distinguishes the two safely.
         Identifier event = sound.getIdentifier();
+        boolean dispenserLaunch = is(event, SoundEvents.DISPENSER_LAUNCH.value());
+        if (state.isAir() && !dispenserLaunch) return 1.0F;
+
+        // Level events 1000/1001 use the same sound for dispensers and droppers. Their
+        // exact event position lets the current state distinguish the two safely.
         String blockId = specialBlockId(event, state);
-        if (blockId == null && matchesCurrentSounds(event, state.getSounds(client.level)))
+        if (blockId == null && dispenserLaunch) blockId = dispenserLaunchSource(client.level, pos);
+        if (blockId == null && !state.isAir() && matchesCurrentSounds(event, state.getSounds(client.level)))
             blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         return blockId == null ? 1.0F : config.getBlockVolume(blockId) / 100.0F;
+    }
+
+    /** Finds the dispenser when its native launch sound is emitted just beyond its facing face. */
+    private static String dispenserLaunchSource(ClientLevel level, BlockPos soundPos) {
+        for (Direction direction : Direction.values()) {
+            BlockPos dispenserPos = soundPos.relative(direction.getOpposite());
+            BlockState dispenser = level.getBlockState(dispenserPos);
+            if (dispenser.is(Blocks.DISPENSER) && dispenser.getValue(DispenserBlock.FACING) == direction)
+                return "minecraft:dispenser";
+        }
+        return null;
     }
 
     static String specialBlockId(Identifier event, BlockState state) {
