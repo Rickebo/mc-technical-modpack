@@ -206,8 +206,7 @@ public final class ChestGameTest implements FabricClientGameTest {
         var event = new MouseButtonEvent(position.inventorytools$leftPos() + slot.x + 8d,
                 position.inventorytools$topPos() + slot.y + 8d,
                 new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, modifiers));
-        screen.mouseClicked(event, false);
-        screen.mouseReleased(event);
+        dispatchMouseClick(screen, event);
     }
 
     private static Fixture open(ClientGameTestContext context, TestDedicatedServerContext server,
@@ -281,8 +280,19 @@ public final class ChestGameTest implements FabricClientGameTest {
                 .findFirst().orElseThrow(() -> new AssertionError("Chest has no Sort button"));
         var event = new MouseButtonEvent(button.getX() + button.getWidth() / 2d,
                 button.getY() + button.getHeight() / 2d, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
-        screen.mouseClicked(event, false);
-        screen.mouseReleased(event);
+        dispatchMouseClick(screen, event);
+    }
+
+    private static void dispatchMouseClick(ContainerScreen screen, MouseButtonEvent event) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.gui.screen() != screen) throw new AssertionError("Mouse click target is not the active screen");
+        var window = mc.getWindow();
+        double x = event.x() * window.getScreenWidth() / window.getGuiScaledWidth();
+        double y = event.y() * window.getScreenHeight() / window.getGuiScaledHeight();
+        // Container slot hit-testing reads MouseHandler's pointer separately from the event coordinates.
+        mc.mouseHandler.onMove(window.handle(), x, y, 0, 0);
+        mc.mouseHandler.onButton(window.handle(), event.buttonInfo(), 1);
+        mc.mouseHandler.onButton(window.handle(), event.buttonInfo(), 0);
     }
 
     private static void assertConserved(Fixture fixture, TestDedicatedServerConnection connection) {

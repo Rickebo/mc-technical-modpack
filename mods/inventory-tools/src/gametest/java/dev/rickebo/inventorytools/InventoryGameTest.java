@@ -394,8 +394,7 @@ public final class InventoryGameTest implements FabricClientGameTest {
                 .findFirst().orElseThrow(() -> new AssertionError("Player inventory screen has no Sort button"));
         var event = new MouseButtonEvent(button.getX() + button.getWidth() / 2d,
                 button.getY() + button.getHeight() / 2d, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
-        screen.mouseClicked(event, false);
-        screen.mouseReleased(event);
+        dispatchMouseClick(screen, event);
     }
 
     private static Slot playerSlot(AbstractContainerScreen<?> screen, int inventorySlot) {
@@ -411,8 +410,22 @@ public final class InventoryGameTest implements FabricClientGameTest {
         var event = new MouseButtonEvent(accessor.inventorytools$leftPos() + slot.x + 8,
                 accessor.inventorytools$topPos() + slot.y + 8,
                 new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0x300)); // GLFW_MOD_ALT
-        if (!screen.mouseClicked(event, false)) throw new AssertionError("Alt-click reservation was not intercepted");
-        screen.mouseReleased(event);
+        boolean reservedBefore = !InventoryTools.INSTANCE.reservationMarker(screen, slot).isEmpty();
+        dispatchMouseClick(screen, event);
+        if (reservedBefore == !InventoryTools.INSTANCE.reservationMarker(screen, slot).isEmpty())
+            throw new AssertionError("Alt-click reservation was not intercepted");
+    }
+
+    private static void dispatchMouseClick(net.minecraft.client.gui.screens.Screen screen, MouseButtonEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui.screen() != screen) throw new AssertionError("Mouse click target is not the active screen");
+        var window = mc.getWindow();
+        double x = event.x() * window.getScreenWidth() / window.getGuiScaledWidth();
+        double y = event.y() * window.getScreenHeight() / window.getGuiScaledHeight();
+        // A real click updates MouseHandler's pointer before AbstractContainerScreen resolves the hovered slot.
+        mc.mouseHandler.onMove(window.handle(), x, y, 0, 0);
+        mc.mouseHandler.onButton(window.handle(), event.buttonInfo(), 1);
+        mc.mouseHandler.onButton(window.handle(), event.buttonInfo(), 0);
     }
 
     private static boolean isSingleAt(ItemStack stack, net.minecraft.world.item.Item item, int count) {
