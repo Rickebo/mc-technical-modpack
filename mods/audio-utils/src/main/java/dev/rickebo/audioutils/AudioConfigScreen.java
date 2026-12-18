@@ -40,6 +40,7 @@ public final class AudioConfigScreen extends GuiConfigsBase {
                 tab = next;
                 reCreateListWidget();
                 initGui();
+                return true;
             });
             x += button.getWidth() + 3;
         }
