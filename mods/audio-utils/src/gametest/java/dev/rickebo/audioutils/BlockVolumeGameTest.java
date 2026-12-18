@@ -4,18 +4,24 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import org.slf4j.LoggerFactory;
 
-/** Exercises actual server block events through SoundEngine with silent OpenAL. */
+/** Exercises actual server block sound effects through SoundEngine with silent OpenAL. */
 public final class BlockVolumeGameTest implements FabricClientGameTest {
     private static final BlockPos DISPENSER = new BlockPos(2, 80, 2);
-    private static final BlockPos DROPPER = new BlockPos(3, 80, 2);
+    private static final BlockPos DROPPER = new BlockPos(2, 80, 3);
+    private static final BlockPos DISPENSER_LAUNCH_SOUND = DISPENSER.relative(Direction.EAST);
 
     @Override public void runTest(ClientGameTestContext context) {
         AudioConfig oldConfig = AudioUtilsClient.config;
@@ -26,7 +32,10 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
             server.runCommand("tp @a 0.5 80 0.5");
             server.runOnServer(s -> {
                 var level = connection.getServerLevel();
-                level.setBlockAndUpdate(DISPENSER, Blocks.DISPENSER.defaultBlockState());
+                // Face the output into air: launch audio is positioned just outside the
+                // dispenser, not at the source block's center.
+                level.setBlockAndUpdate(DISPENSER, Blocks.DISPENSER.defaultBlockState()
+                        .setValue(DispenserBlock.FACING, Direction.EAST));
                 level.setBlockAndUpdate(DROPPER, Blocks.DROPPER.defaultBlockState());
             });
             connection.waitForClientboundPackets();
@@ -51,11 +60,11 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
                 throw new AssertionError("SoundEngine initial volume was not scaled to 25%: normal="
                         + normal + ", quarter=" + quarter);
 
-            float dispenseNormal = playLevelEvent(context, () -> {
+            float dispenseNormal = playNativeSound(context, () -> {
                 server.runOnServer(s -> connection.getServerLevel().levelEvent(null, 1000, DISPENSER, 0));
                 connection.waitForClientboundPackets();
             }, DISPENSER, SoundEvents.DISPENSER_DISPENSE, "minecraft:dispenser", 100);
-            float dispenseQuarter = playLevelEvent(context, () -> {
+            float dispenseQuarter = playNativeSound(context, () -> {
                 server.runOnServer(s -> connection.getServerLevel().levelEvent(null, 1000, DISPENSER, 0));
                 connection.waitForClientboundPackets();
             }, DISPENSER, SoundEvents.DISPENSER_DISPENSE, "minecraft:dispenser", 25);
@@ -71,12 +80,14 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
                     "minecraft:dispenser", 0);
             if (muted != 0.0F) throw new AssertionError("0% dispenser volume reached SoundEngine at " + muted);
 
-            float launchMuted = playLevelEvent(context, () -> {
-                server.runOnServer(s -> connection.getServerLevel().levelEvent(null, 1002, DISPENSER, 0));
+            // 26.4.1 emits projectile launch audio through ShootProjectileDispenseBehavior,
+            // whose sound uses ServerLevel.playSound rather than legacy level event 1002.
+            float launchMuted = playNativeSound(context, () -> {
+                server.runOnServer(s -> triggerProjectileDispense(connection.getServerLevel(), DISPENSER));
                 connection.waitForClientboundPackets();
-            }, DISPENSER, SoundEvents.DISPENSER_LAUNCH, "minecraft:dispenser", 0);
+            }, DISPENSER_LAUNCH_SOUND, SoundEvents.DISPENSER_LAUNCH.value(), "minecraft:dispenser", 0);
             if (launchMuted != 0.0F)
-                throw new AssertionError("0% dispenser volume did not suppress projectile-launch event: " + launchMuted);
+                throw new AssertionError("0% dispenser volume did not suppress projectile-launch sound: " + launchMuted);
 
             // Same native level event and sound ID, but the position belongs to a dropper.
             float adjacentDropper = playFailedDispenser(context, () -> {
@@ -127,7 +138,7 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
                 throw new AssertionError("Master re-enable did not reapply the block volume: " + masterEnabled.get());
 
             LoggerFactory.getLogger("audio-utils-test").info(
-                    "Block volume native tests passed: dispenser fail/dispense/launch events, 100/25/0, dropper and player isolation, and category/master volume refresh.");
+                    "Block volume native tests passed: dispenser fail/dispense/launch sounds, 100/25/0, dropper and player isolation, and category/master volume refresh.");
         } catch (Exception error) {
             throw new AssertionError("Audio Utils block volume game test failed", error);
         } finally {
@@ -166,6 +177,13 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
         } catch (ReflectiveOperationException error) { throw new AssertionError("Cannot invoke vanilla dispenser behavior", error); }
     }
 
+    private static void triggerProjectileDispense(ServerLevel level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof DispenserBlockEntity dispenser))
+            throw new AssertionError("No dispenser block entity at " + pos);
+        dispenser.setItem(0, new ItemStack(Items.ARROW));
+        triggerDispense(level, Blocks.DISPENSER, pos);
+    }
+
     private static float playLocal(ClientGameTestContext context, BlockPos pos,
             net.minecraft.sounds.SoundEvent event, SoundSource source) {
         context.runOnClient(mc -> {
@@ -178,7 +196,7 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
         return result.get();
     }
 
-    private static float playLevelEvent(ClientGameTestContext context, Runnable emit, BlockPos pos,
+    private static float playNativeSound(ClientGameTestContext context, Runnable emit, BlockPos pos,
             net.minecraft.sounds.SoundEvent sound, String id, int volume) {
         context.runOnClient(mc -> {
             AudioUtilsClient.config.setBlockVolume(id, volume);
@@ -188,7 +206,7 @@ public final class BlockVolumeGameTest implements FabricClientGameTest {
         context.waitTicks(1);
         AtomicReference<Float> result = new AtomicReference<>();
         context.runOnClient(mc -> result.set(AudioVolumeProbe.initialVolume()));
-        if (result.get() == null) throw new AssertionError("Native level event sound was not observed: " + sound);
+        if (result.get() == null) throw new AssertionError("Native server sound was not observed: " + sound);
         return result.get();
     }
 }

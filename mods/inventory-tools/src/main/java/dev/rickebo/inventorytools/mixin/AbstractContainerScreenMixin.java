@@ -52,25 +52,28 @@ public abstract class AbstractContainerScreenMixin {
         else InventoryTools.INSTANCE.onContainerInteraction();
     }
 
-    @Inject(method = "extractSlot", at = @At("TAIL"))
-    private void inventorytools$reservationMarker(GuiGraphicsExtractor graphics, Slot slot,
-                                                  int mouseX, int mouseY, CallbackInfo ci) {
+    @Inject(method = "extractSlots", at = @At("TAIL"))
+    private void inventorytools$reservationMarker(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         var screen = (AbstractContainerScreen<?>) (Object) this;
-        var remembered = InventoryTools.INSTANCE.reservationMarker(screen, slot);
-        // AbstractContainerScreen.extractContents already translates the extractor pose by
-        // leftPos/topPos before calling extractSlot, so slot coordinates are local here.
-        int x = slot.x;
-        int y = slot.y;
-        if (InventoryTools.INSTANCE.isDepositMarking() && screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
-                && InventoryTools.INSTANCE.isDepositMarked(slot)) {
-            graphics.fill(x + 1, y + 1, x + 8, y + 8, 0xFF2D8C59);
-            graphics.text(net.minecraft.client.Minecraft.getInstance().font, "D", x + 2, y, 0xFFFFFFFF);
+        var accessor = (AbstractContainerScreenAccessor) this;
+        for (Slot slot : screen.getMenu().slots) {
+            if (!slot.isActive()) continue;
+            var remembered = InventoryTools.INSTANCE.reservationMarker(screen, slot);
+            // SlotWidget renders at leftPos + slot.x and topPos + slot.y.
+            int x = accessor.inventorytools$leftPos() + slot.x;
+            int y = accessor.inventorytools$topPos() + slot.y;
+            if (InventoryTools.INSTANCE.isDepositMarking()
+                    && screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+                    && InventoryTools.INSTANCE.isDepositMarked(slot)) {
+                graphics.fill(x + 1, y + 1, x + 8, y + 8, 0xFF2D8C59);
+                graphics.text(net.minecraft.client.Minecraft.getInstance().font, "D", x + 2, y, 0xFFFFFFFF);
+            }
+            if (remembered.isEmpty()) continue;
+            if (slot.getItem().isEmpty()) graphics.fakeItem(remembered, x, y);
+            int color = InventoryTools.INSTANCE.reservationConflict(screen, slot) ? 0xFFD63F3F : 0xFF397750;
+            graphics.fill(x + 9, y, x + 16, y + 8, color);
+            graphics.text(net.minecraft.client.Minecraft.getInstance().font, "R", x + 10, y, 0xFFFFFFFF);
         }
-        if (remembered.isEmpty()) return;
-        if (slot.getItem().isEmpty()) graphics.fakeItem(remembered, x, y);
-        int color = InventoryTools.INSTANCE.reservationConflict(screen, slot) ? 0xFFD63F3F : 0xFF397750;
-        graphics.fill(x + 9, y, x + 16, y + 8, color);
-        graphics.text(net.minecraft.client.Minecraft.getInstance().font, "R", x + 10, y, 0xFFFFFFFF);
     }
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)

@@ -15,6 +15,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Runs a real client against an independent dedicated test server. No server mod entrypoint. */
@@ -232,7 +233,7 @@ public final class ToolGameTest implements FabricClientGameTest {
 
     private static void verifyFortuneLeaves(ClientGameTestContext context,
                                             TestServerContext server, TestServerConnection connection) {
-        setup(context, server, connection, Blocks.OAK_LEAVES.defaultBlockState(),
+        setup(context, server, connection, persistentLeaves(Blocks.OAK_LEAVES),
                 new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHEARS));
         server.runOnServer(s -> {
             connection.getServerPlayer().getInventory().getItem(0).enchant(s.registryAccess()
@@ -301,7 +302,7 @@ public final class ToolGameTest implements FabricClientGameTest {
                 pick.enchant(s.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FORTUNE), 3);
                 connection.getServerPlayer().getInventory().setItem(0, pick);
                 connection.getServerPlayer().inventoryMenu.broadcastChanges();
-                connection.getServerLevel().setBlock(TARGET, leaves.defaultBlockState(), 3);
+                connection.getServerLevel().setBlock(TARGET, persistentLeaves(leaves), 3);
             });
             connection.waitForClientboundPackets();
             context.waitFor(mc -> mc.level.getBlockState(TARGET).is(leaves));
@@ -567,6 +568,10 @@ public final class ToolGameTest implements FabricClientGameTest {
 
     private static void expectSlot(int actual, int expected, String message) {
         if (actual != expected) throw new AssertionError(message + ": expected " + expected + " got " + actual);
+    }
+
+    private static BlockState persistentLeaves(Block leaves) {
+        return leaves.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
     }
 
     private static void setup(ClientGameTestContext context, TestServerContext server,

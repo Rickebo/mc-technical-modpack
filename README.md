@@ -1,6 +1,6 @@
 # MC Technical Modpack
 
-A client pack for **Minecraft 26.3**, **Fabric Loader 0.20.1**, and **Java 25+**.
+A client pack for **Minecraft 26.4.1**, **Fabric Loader 0.20.1**, and **Java 25+**.
 Releases contain a plain zip with actual jars in `mods/`, optional overrides,
 installation instructions, and a manifest of exact versions and checksums.
 
@@ -33,13 +33,19 @@ Use a fresh `mods/` directory when upgrading. Minecraft and Fabric Loader are in
 
 Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling,
 Tweakeroo, Carpet, MiniHUD, MaLiLib, Xaero's Minimap, Xaero's World Map,
-Distant Horizons, Litematica, Item Scroller, and four mods built in this repository:
+Litematica, Item Scroller, and four mods built in this repository:
 [Auto Tool Switch](mods/auto-tool-switch/README.md),
 [Inventory Tools](mods/inventory-tools/README.md), [Mob Utils](mods/mob-utils/README.md), and
 [Audio Utils](mods/audio-utils/README.md). Auto Tool Switch, Inventory Tools, and Audio Utils run
 on the client. Mob Utils also provides a Fabric server component for permitted
 villager-trade edits; install its standalone jar and Fabric API on that server.
 See the module READMEs for controls and commands.
+
+**26.4.1 preview:** Distant Horizons is temporarily omitted because the current
+official `3.4.1-26.4` artifact metadata requires exactly Minecraft `26.4`.
+Production must retain Distant Horizons once an upstream artifact compatible
+with `26.4.1` exists. This preview is blocked on upstream compatibility and is
+not ready to merge or release.
 
 `versions.json` pins the initial installed versions to exact Modrinth version IDs,
 CDN URLs, filenames, and SHA-512 hashes. Jars are downloaded and verified during

@@ -246,7 +246,7 @@ public final class GuiGameTest implements FabricClientGameTest {
         // Fabric injects into KeyboardHandler after SDL's event pump. Supply the
         // pressed-state prelude that MaLiLib normally receives from that pump.
         context.runOnClient(mc -> fi.dy.masa.malilib.hotkeys.KeybindMulti.onKeyInputPre(
-                new net.minecraft.client.input.KeyEvent(key, 0, 0), action));
+                new net.minecraft.client.input.KeyEvent(key, 0, 0, false), action));
     }
 
     private static String overlayMessage(net.minecraft.client.Minecraft mc) {
@@ -270,7 +270,7 @@ public final class GuiGameTest implements FabricClientGameTest {
         try {
             var getter = GuiListBase.class.getDeclaredMethod("getListWidget");
             getter.setAccessible(true);
-            for (Object entry : (List<?>) field(getter.invoke(screen), "listWidgets")) {
+            for (Object entry : (List<?>) field(getter.invoke(screen), "activeListWidgets")) {
                 var wrapper = (GuiConfigsBase.ConfigOptionWrapper) ((WidgetListEntryBase<?>) entry).getEntry();
                 if (wrapper.getConfig().getName().equals(name)) return entry;
             }
@@ -289,10 +289,16 @@ public final class GuiGameTest implements FabricClientGameTest {
     }
 
     private static void clickTab(ToolConfigScreen screen, String label) {
-        for (Object button : (List<?>) field(screen, "buttons")) {
+        for (Object button : buttons(screen)) {
             if (label.equals(field(button, "displayString"))) { click(screen, (ButtonBase) button); return; }
         }
         throw new AssertionError("Missing tab " + label);
+    }
+
+    private static List<?> buttons(ToolConfigScreen screen) {
+        return ((List<?>) field(screen, "widgets")).stream()
+                .filter(ButtonBase.class::isInstance)
+                .toList();
     }
 
     private static void click(ToolConfigScreen screen, WidgetBase button) {

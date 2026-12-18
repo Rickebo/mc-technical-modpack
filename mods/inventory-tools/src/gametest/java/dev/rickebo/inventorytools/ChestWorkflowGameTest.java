@@ -635,8 +635,7 @@ public final class ChestWorkflowGameTest implements FabricClientGameTest {
                     .orElseThrow(() -> new AssertionError("Deposit screen did not provide a visible Cancel button"));
             var event = new MouseButtonEvent(cancel.getX() + cancel.getWidth() / 2d, cancel.getY() + cancel.getHeight() / 2d,
                     new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
-            screen.mouseClicked(event, false);
-            screen.mouseReleased(event);
+            dispatchMouseClick(screen, event);
             if (ChestAutomation.INSTANCE.isBusy()) throw new AssertionError("Cancel button left marking active");
         });
         context.waitTicks(2);
@@ -867,8 +866,19 @@ public final class ChestWorkflowGameTest implements FabricClientGameTest {
                 .filter(candidate -> candidate.container instanceof net.minecraft.world.entity.player.Inventory).findFirst().orElseThrow();
         var event = new MouseButtonEvent(accessor.inventorytools$leftPos() + slot.x + 8d,
                 accessor.inventorytools$topPos() + slot.y + 8d, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
-        screen.mouseClicked(event, false);
-        screen.mouseReleased(event);
+        dispatchMouseClick(screen, event);
+    }
+
+    private static void dispatchMouseClick(net.minecraft.client.gui.screens.Screen screen, MouseButtonEvent event) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.gui.screen() != screen) throw new AssertionError("Mouse click target is not the active screen");
+        var window = mc.getWindow();
+        double x = event.x() * window.getScreenWidth() / window.getGuiScaledWidth();
+        double y = event.y() * window.getScreenHeight() / window.getGuiScaledHeight();
+        // Container slot hit-testing reads MouseHandler's pointer separately from the event coordinates.
+        mc.mouseHandler.onMove(window.handle(), x, y, 0, 0);
+        mc.mouseHandler.onButton(window.handle(), event.buttonInfo(), 1);
+        mc.mouseHandler.onButton(window.handle(), event.buttonInfo(), 0);
     }
 
     private static Map<String, Integer> combinedTotals(Container a, Container b, Container player) {

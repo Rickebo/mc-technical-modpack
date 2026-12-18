@@ -1,7 +1,7 @@
 package dev.rickebo.mobutils;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
@@ -29,17 +29,16 @@ final class VillagerTrades {
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("mobutils")
-                .then(literal("select").requires(CommandSourceStack::isPlayer)
+                .then(literal("select")
                         .executes(context -> VillagerSelection.selectAimed(context.getSource().getPlayerOrException())))
-                .then(literal("clear").requires(CommandSourceStack::isPlayer)
+                .then(literal("clear")
                         .executes(context -> VillagerSelection.select(context.getSource().getPlayerOrException(), -1)))
                 .then(literal("trade")
-                        .requires(CommandSourceStack::isPlayer)
                         .then(argument("enchantment", IdentifierArgument.id())
-                                .then(argument("level", IntegerArgumentType.integer(1, 255))
+                                .then(argument("level", IntegerArgument.integer(1, 255))
                                         .executes(context -> assign(context.getSource(),
                                                 context.getArgument("enchantment", Identifier.class).toString(),
-                                                IntegerArgumentType.getInteger(context, "level")))))));
+                                                IntegerArgument.getInteger(context, "level")))))));
     }
 
     private static int assign(CommandSourceStack source, String enchantmentName, int level) {

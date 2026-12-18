@@ -23,6 +23,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import org.lwjgl.sdl.SDLMouse;
 import org.slf4j.LoggerFactory;
 
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
@@ -148,8 +149,11 @@ public final class InventoryTools implements ClientModInitializer {
 
     private boolean interactionBusy(Minecraft mc) {
         if (!(mc.gui.screen() instanceof AbstractContainerScreen<?>)) return false;
-        return tick - lastInteractionTick < config.debounceTicks || mc.mouseHandler.isLeftPressed()
-                || mc.mouseHandler.isRightPressed() || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+        int mouseButtons = SDLMouse.SDL_GetMouseState(null, null);
+        return tick - lastInteractionTick < config.debounceTicks
+                || (mouseButtons & SDLMouse.SDL_BUTTON_LMASK) != 0
+                || (mouseButtons & SDLMouse.SDL_BUTTON_RMASK) != 0
+                || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
                 || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT)
                 || ReservationModifier.parse(config.reservationModifier).isPhysicallyDown();
     }

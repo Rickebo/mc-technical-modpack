@@ -67,6 +67,10 @@ operation. Recovery compares saved item states and leaves unmatched chest or
 player contents untouched. Autosort
 pauses while a chest workflow or deposit marking is active.
 
+Before upgrading from 26.3, resolve any interrupted chest operations. A
+multiplayer recovery journal created by 26.3 can only be recovered with the
+26.3 client.
+
 Player-inventory sorting and consolidation operate only on storage slots 9 through 35.
 They sort stacks by item and components and combine compatible stacks up to
 their actual stack limits. The hotbar order, armor, offhand, crafting grid,

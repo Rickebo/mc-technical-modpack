@@ -12,5 +12,5 @@
     "technical_config_save": ["dev.rickebo.inventorytools.TechnicalConfigIntegration"]
   },
   "mixins": ["inventory-tools.mixins.json"],
-  "depends": {"fabricloader": ">=0.20.1", "minecraft": "26.3", "java": ">=25", "fabric-api": "*", "malilib": ">=0.30.2"}
+  "depends": {"fabricloader": ">=0.20.1", "minecraft": "26.4.1", "java": ">=25", "fabric-api": "*", "malilib": ">=0.30.2"}
 }

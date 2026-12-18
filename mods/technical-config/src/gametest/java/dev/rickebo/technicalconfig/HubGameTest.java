@@ -267,7 +267,7 @@ public final class HubGameTest implements FabricClientGameTest {
                         new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
                 hub.onMouseClicked(event, false);
                 hub.onMouseReleased(event);
-                hub.onKeyTyped(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F6, 0, 0));
+                hub.onKeyTyped(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_F6, 0, 0, false));
                 if (field(hub, "activeKeybindButton") == null
                         || !HubSettings.OPEN.getKeybind().getStringValue().equals("F6"))
                     throw new AssertionError("Fixture did not leave an edited key capture active");
@@ -314,7 +314,7 @@ public final class HubGameTest implements FabricClientGameTest {
     }
 
     private static void clickButton(GuiBase screen, String label) {
-        for (Object candidate : (List<?>) field(screen, "buttons")) {
+        for (Object candidate : buttons(screen)) {
             if (!label.equals(field(candidate, "displayString"))) continue;
             ButtonBase button = (ButtonBase) candidate;
             var event = new MouseButtonEvent(button.getX() + button.getWidth() / 2d,
@@ -327,16 +327,22 @@ public final class HubGameTest implements FabricClientGameTest {
     }
 
     private static int findButtonY(GuiBase screen, String label) {
-        for (Object candidate : (List<?>) field(screen, "buttons"))
+        for (Object candidate : buttons(screen))
             if (label.equals(field(candidate, "displayString"))) return ((ButtonBase) candidate).getY();
         throw new AssertionError("Missing button " + label);
+    }
+
+    private static List<?> buttons(GuiBase screen) {
+        return ((List<?>) field(screen, "widgets")).stream()
+                .filter(ButtonBase.class::isInstance)
+                .toList();
     }
 
     private static Object row(GuiConfigsBase screen, String name) {
         try {
             var getter = GuiListBase.class.getDeclaredMethod("getListWidget");
             getter.setAccessible(true);
-            for (Object entry : (List<?>) field(getter.invoke(screen), "listWidgets")) {
+            for (Object entry : (List<?>) field(getter.invoke(screen), "activeListWidgets")) {
                 var wrapper = (GuiConfigsBase.ConfigOptionWrapper) ((WidgetListEntryBase<?>) entry).getEntry();
                 if (wrapper.getConfig().getName().equals(name)) return entry;
             }
@@ -375,7 +381,7 @@ public final class HubGameTest implements FabricClientGameTest {
 
     private static void preKey(ClientGameTestContext context, int key, int action) {
         fi.dy.masa.malilib.hotkeys.KeybindMulti.onKeyInputPre(
-                new net.minecraft.client.input.KeyEvent(key, 0, 0), action);
+                new net.minecraft.client.input.KeyEvent(key, 0, 0, false), action);
     }
 
     private static Path configPath(String name) {

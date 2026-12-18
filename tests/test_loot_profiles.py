@@ -24,8 +24,8 @@ class LootProfilesTests(unittest.TestCase):
     def test_generated_profiles_cover_pinned_vanilla_and_expected_outcomes(self):
         resource = Path(__file__).resolve().parents[1] / "mods/auto-tool-switch/src/main/resources/auto-tool-loot-profiles.json"
         data = json.loads(resource.read_text())
-        self.assertEqual(data["minecraft"], "26.3")
-        self.assertEqual(len(data["profiles"]), 1201)
+        self.assertEqual(data["minecraft"], "26.4.1")
+        self.assertEqual(len(data["profiles"]), 1226)
         for rows in data["profiles"].values():
             self.assertEqual(len(rows), 8)
         leaves = data["profiles"]["minecraft:oak_leaves"]
